@@ -122,22 +122,30 @@
             width: 100%;
             border-collapse: collapse;
             table-layout: fixed;
-            margin-top: 6px;
-            margin-bottom: 14px;
+            margin-top: 3px;
+            margin-bottom: 8px;
             color: #000000;
         }
         .word-photo-table td {
             border: 1px solid #000000;
-            padding: 6px;
+            padding: 5px;
             text-align: center;
             vertical-align: middle;
             width: 50%;
         }
+        .word-photo-table tr {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
         .word-photo-table tr.caption-row td {
-            padding: 4px 6px;
+            padding: 3px 6px;
             font-size: 10.5pt;
             font-weight: 500;
             background-color: #FFFFFF;
+        }
+        .site-photo-title {
+            page-break-after: avoid;
+            break-after: avoid;
         }
 
         .fade-in {
@@ -152,7 +160,7 @@
         @media print {
             @page {
                 size: A4 portrait;
-                margin: 14mm 14mm 14mm 14mm;
+                margin: 15mm 15mm 15mm 15mm;
             }
             body {
                 background: #FFFFFF !important;
@@ -185,7 +193,7 @@
                 width: 100% !important;
                 max-width: 100% !important;
             }
-            .site-photo-block {
+            .word-photo-table tr {
                 page-break-inside: avoid;
                 break-inside: avoid;
             }
@@ -1826,16 +1834,17 @@
 
             // Render Blok Foto per Site Lapangan
             const siteRows = appState.rows.filter(r => r.type === 'site');
-            const photoBlocksHtml = siteRows.map(row => {
+            const photoBlocksHtml = siteRows.map((row, sIdx) => {
                 const siteHeading = escapeHtml(row.site.trim() || 'Nama Site');
+                const topMargin = sIdx === 0 ? '6px' : '10px';
                 if (row.photos.length === 0) {
                     return `
-                        <div class="site-photo-block" style="margin-top: 14px;">
-                            <div style="font-weight: 700; font-size: 11pt; margin-bottom: 4px; text-align: center;">${siteHeading}</div>
+                        <div class="site-photo-block" style="margin-top: ${topMargin};">
+                            <div class="site-photo-title" style="font-weight: 700; font-size: 11pt; margin-bottom: 2px; text-align: center;">${siteHeading}</div>
                             <table class="word-photo-table">
                                 <tr>
-                                    <td style="height: 90px; color: #94A3B8; font-size: 9.5pt;">(Belum ada foto diunggah)</td>
-                                    <td style="height: 90px; color: #94A3B8; font-size: 9.5pt;"></td>
+                                    <td style="height: 80px; color: #94A3B8; font-size: 9.5pt;">(Belum ada foto diunggah)</td>
+                                    <td style="height: 80px; color: #94A3B8; font-size: 9.5pt;"></td>
                                 </tr>
                                 <tr class="caption-row">
                                     <td>&nbsp;</td>
@@ -1854,10 +1863,10 @@
                     pairRowsHtml += `
                         <tr>
                             <td>
-                                <img src="${left.dataUrl}" alt="${escapeHtml(left.caption)}" style="max-height: 220px; width: auto; max-width: 100%; display: block; margin: 0 auto;">
+                                <img src="${left.dataUrl}" alt="${escapeHtml(left.caption)}" style="max-height: 205px; width: auto; max-width: 100%; display: block; margin: 0 auto;">
                             </td>
                             <td>
-                                ${right ? `<img src="${right.dataUrl}" alt="${escapeHtml(right.caption)}" style="max-height: 220px; width: auto; max-width: 100%; display: block; margin: 0 auto;">` : ''}
+                                ${right ? `<img src="${right.dataUrl}" alt="${escapeHtml(right.caption)}" style="max-height: 205px; width: auto; max-width: 100%; display: block; margin: 0 auto;">` : ''}
                             </td>
                         </tr>
                         <tr class="caption-row">
@@ -1868,8 +1877,8 @@
                 }
 
                 return `
-                    <div class="site-photo-block" style="margin-top: 14px;">
-                        <div style="font-weight: 700; font-size: 11pt; margin-bottom: 4px; text-align: center;">${siteHeading}</div>
+                    <div class="site-photo-block" style="margin-top: ${topMargin};">
+                        <div class="site-photo-title" style="font-weight: 700; font-size: 11pt; margin-bottom: 2px; text-align: center;">${siteHeading}</div>
                         <table class="word-photo-table">
                             ${pairRowsHtml}
                         </table>
@@ -1880,7 +1889,7 @@
             container.innerHTML = `
                 <div>
                     ${openingHtml}
-                    <table class="word-table" style="margin-top: 8px; margin-bottom: 10px;">
+                    <table class="word-table" style="margin-top: 6px; margin-bottom: 6px;">
                         <thead>
                             <tr>
                                 <th style="width: 36px;">No</th>
@@ -2022,43 +2031,61 @@
                 btnMobile.innerHTML = `<span>...</span>`;
             }
 
-            // Buat kloning elemen A4 off-screen agar rapi tanpa terpengaruh mode tersembunyi/scroll
-            const cloneWrapper = document.createElement('div');
-            cloneWrapper.style.position = 'fixed';
-            cloneWrapper.style.left = '-10000px';
-            cloneWrapper.style.top = '0';
-            cloneWrapper.style.width = '794px'; // Lebar A4 pada 96 DPI
-            cloneWrapper.style.background = '#FFFFFF';
-            cloneWrapper.style.zIndex = '-1';
+            // Buat kontainer terisolasi khusus isi dokumen preview saja (tanpa halaman web)
+            const pdfStage = document.createElement('div');
+            pdfStage.id = 'pdf-isolated-stage';
+            pdfStage.style.position = 'fixed';
+            pdfStage.style.top = '0';
+            pdfStage.style.left = '0';
+            pdfStage.style.width = '680px';
+            pdfStage.style.zIndex = '99999';
+            pdfStage.style.background = '#FFFFFF';
+            pdfStage.style.margin = '0';
+            pdfStage.style.padding = '0';
 
-            const clonedPaper = sourcePreview.cloneNode(true);
-            clonedPaper.style.boxShadow = 'none';
-            clonedPaper.style.border = 'none';
-            clonedPaper.style.borderRadius = '0';
-            clonedPaper.style.padding = '24px 28px';
-            clonedPaper.style.width = '100%';
+            const clonedPaper = document.createElement('div');
+            clonedPaper.className = 'word-paper';
+            clonedPaper.style.width = '680px';
+            clonedPaper.style.maxWidth = '680px';
+            clonedPaper.style.boxSizing = 'border-box';
             clonedPaper.style.background = '#FFFFFF';
             clonedPaper.style.color = '#000000';
+            clonedPaper.style.padding = '0';
+            clonedPaper.style.margin = '0';
+            clonedPaper.style.boxShadow = 'none';
+            clonedPaper.style.border = 'none';
+            clonedPaper.innerHTML = sourcePreview.innerHTML;
 
-            // Hapus atribut contenteditable pada kloning agar bersih saat dirender ke PDF
+            // Bersihkan atribut interaktif editor agar hasil PDF murni dokumen bersih
             clonedPaper.querySelectorAll('[contenteditable]').forEach(el => {
                 el.removeAttribute('contenteditable');
                 el.classList.remove('preview-editable');
+                el.style.backgroundColor = 'transparent';
+                el.style.boxShadow = 'none';
             });
 
-            cloneWrapper.appendChild(clonedPaper);
-            document.body.appendChild(cloneWrapper);
+            pdfStage.appendChild(clonedPaper);
+            document.body.appendChild(pdfStage);
+
+            // Tunggu gambar dan layout selesai dirender sebelum ditangkap ke PDF
+            await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 120)));
 
             try {
                 const filename = getGeneratedFilename('pdf');
                 const opt = {
-                    margin: [10, 10, 10, 10],
+                    margin: [15, 15, 15, 15],
                     filename: filename,
                     image: { type: 'jpeg', quality: 0.96 },
                     html2canvas: {
                         scale: 2,
                         useCORS: true,
                         backgroundColor: '#FFFFFF',
+                        x: 0,
+                        y: 0,
+                        scrollX: 0,
+                        scrollY: 0,
+                        width: 680,
+                        windowWidth: 680,
                         logging: false
                     },
                     jsPDF: {
@@ -2066,17 +2093,17 @@
                         format: 'a4',
                         orientation: 'portrait'
                     },
-                    pagebreak: { mode: ['css', 'legacy'], avoid: ['.site-photo-block', 'tr'] }
+                    pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.site-photo-title'] }
                 };
 
                 await window.html2pdf().set(opt).from(clonedPaper).save();
-                showToast(`File "${filename}" berhasil diunduh sesuai preview.`, 'success');
+                showToast(`File "${filename}" berhasil diunduh (hanya isi preview).`, 'success');
             } catch (err) {
                 console.error('Export PDF error:', err);
                 showToast(`Gagal mengekspor .PDF: ${err.message}`, 'error');
             } finally {
-                if (cloneWrapper.parentNode) {
-                    cloneWrapper.parentNode.removeChild(cloneWrapper);
+                if (pdfStage.parentNode) {
+                    pdfStage.parentNode.removeChild(pdfStage);
                 }
                 if (btnDesktop) {
                     btnDesktop.disabled = false;
