@@ -16,6 +16,8 @@
     <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
     <!-- html2pdf.js untuk Direct Download .PDF Sesuai Live Preview -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Google Identity Services (OAuth 2.0 untuk Google Drive & Google Photos) -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
 
     <script>
         tailwind.config = {
@@ -763,6 +765,179 @@
             </div>
         </div>
     </section>
+
+    <!-- ================================================================== -->
+    <!-- MODAL IMPORT FOTO DARI GOOGLE DRIVE & GOOGLE PHOTOS                -->
+    <!-- ================================================================== -->
+    <div id="google-import-modal" onclick="if(event.target === this) closeGoogleImportModal()" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3 sm:p-5">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+            <!-- Header Modal -->
+            <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-slate-800/50">
+                <div class="min-w-0">
+                    <h3 id="gimport-modal-title" class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
+                        Import Foto dari Google
+                    </h3>
+                    <p id="gimport-slot-info" class="text-[11px] text-slate-500 dark:text-slate-400">
+                        Pilih foto untuk ditambahkan ke dokumentasi site
+                    </p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="toggleGoogleConfigPanel()"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold transition cursor-pointer">
+                        <i data-lucide="settings" class="w-3.5 h-3.5 text-blip-orange"></i>
+                        <span class="hidden sm:inline">Pengaturan OAuth</span>
+                    </button>
+                    <button type="button" onclick="closeGoogleImportModal()" title="Tutup"
+                        class="p-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition cursor-pointer">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tab Switcher Google Drive vs Google Photos -->
+            <div class="px-4 sm:px-5 pt-3 pb-2 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2">
+                <button type="button" id="gimport-btn-drive" onclick="switchGoogleImportTab('drive')"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blip-orange text-white text-xs font-bold transition cursor-pointer">
+                    <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+                    <span>Google Drive</span>
+                </button>
+                <button type="button" id="gimport-btn-photos" onclick="switchGoogleImportTab('photos')"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer">
+                    <i data-lucide="images" class="w-3.5 h-3.5 text-emerald-500"></i>
+                    <span>Google Photos</span>
+                </button>
+            </div>
+
+            <!-- Body Modal (Scrollable) -->
+            <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+                <!-- Peringatan jika dibuka lewat file:// -->
+                <div id="gimport-file-protocol-warn" class="hidden rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                    <strong>Mode Lokal (<code>file://</code>) terdeteksi:</strong> Login Google OAuth tidak diizinkan oleh Google pada URL <code>file://</code>. Jalankan halaman ini lewat server lokal (mis. <code>http://localhost:8080</code>) atau hosting HTTPS, dan daftarkan origin tersebut di Google Cloud Console.
+                </div>
+
+                <!-- Panel Pengaturan OAuth Client ID & Media Proxy -->
+                <div id="gimport-config-panel" class="hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3.5 space-y-3">
+                    <div>
+                        <label for="gimport-client-id" class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">
+                            Google OAuth 2.0 Client ID
+                        </label>
+                        <input type="text" id="gimport-client-id" placeholder="1234567890-abcdef.apps.googleusercontent.com"
+                            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                            Aktifkan <strong>Google Drive API</strong> dan <strong>Google Photos Picker API</strong> di Google Cloud Console, lalu tambahkan origin aplikasi ke <em>Authorized JavaScript origins</em>.
+                        </p>
+                    </div>
+                    <div>
+                        <label for="gimport-proxy-url" class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">
+                            Media Proxy URL (Opsional, untuk CORS Google Photos / Link Drive)
+                        </label>
+                        <input type="text" id="gimport-proxy-url" placeholder="Contoh: http://localhost:8787/proxy?url="
+                            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                            Google Photos <code>baseUrl</code> dan sebagian tautan unduhan Google Drive memblokir pembacaan byte langsung dari browser (CORS) saat ekspor <code>.DOCX</code>/<code>.PDF</code>. Jika diisi, aplikasi meneruskan unduhan gambar lewat proxy ini.
+                        </p>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" onclick="saveGoogleConfig()"
+                            class="px-3.5 py-1.5 rounded-xl bg-blip-orange hover:bg-blip-orangeHover text-white text-xs font-bold transition cursor-pointer">
+                            Simpan Pengaturan
+                        </button>
+                    </div>
+                </div>
+
+                <!-- KONTEN TAB GOOGLE DRIVE -->
+                <div id="gimport-tab-drive" class="space-y-3.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="connectAndListDrivePhotos(true)"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-blip-orange hover:bg-blip-orange dark:hover:bg-blip-orangeHover text-white text-xs font-bold transition cursor-pointer">
+                            <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+                            <span id="gdrive-connect-label">Hubungkan &amp; Muat Foto Drive</span>
+                        </button>
+                        <div class="flex-1 min-w-[180px] flex gap-1.5">
+                            <input type="text" id="gdrive-search-input" placeholder="Cari nama foto di Drive..."
+                                onkeydown="if(event.key==='Enter'){connectAndListDrivePhotos(true);}"
+                                class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                            <button type="button" onclick="connectAndListDrivePhotos(true)"
+                                class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold transition cursor-pointer">
+                                Cari
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="gdrive-status-msg" class="text-xs text-slate-500 dark:text-slate-400">
+                        Klik <strong>Hubungkan &amp; Muat Foto Drive</strong> untuk memilih gambar dari Google Drive Anda.
+                    </div>
+
+                    <div id="gdrive-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"></div>
+
+                    <div id="gdrive-load-more-wrap" class="hidden text-center pt-1">
+                        <button type="button" onclick="connectAndListDrivePhotos(false)"
+                            class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold transition cursor-pointer">
+                            Muat Lebih Banyak
+                        </button>
+                    </div>
+
+                    <!-- Opsi Tambahan: Paste Link Share Google Drive -->
+                    <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                        <label for="gdrive-link-input" class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                            Atau Import via Link Share Google Drive
+                        </label>
+                        <div class="flex gap-2">
+                            <input type="text" id="gdrive-link-input" placeholder="https://drive.google.com/file/d/FILE_ID/view"
+                                class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                            <button type="button" onclick="importFromDriveShareLink()"
+                                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer shrink-0">
+                                Ambil Link
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KONTEN TAB GOOGLE PHOTOS -->
+                <div id="gimport-tab-photos" class="hidden space-y-3.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="startGooglePhotosPicker()"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">
+                            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                            <span>Buka Google Photos Picker</span>
+                        </button>
+                        <button type="button" id="gphotos-fetch-btn" onclick="fetchPickedGooglePhotos()" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold transition cursor-pointer">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                            <span>Ambil Foto Terpilih</span>
+                        </button>
+                    </div>
+
+                    <div id="gphotos-status-msg" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Klik <strong>Buka Google Photos Picker</strong> untuk memilih foto dari Google Photos (menggunakan Google Photos Picker API).
+                    </div>
+
+                    <div id="gphotos-picker-link-box" class="hidden rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 text-xs">
+                        <p class="font-semibold text-emerald-800 dark:text-emerald-200 mb-1">Jika jendela Google Photos Picker tidak terbuka otomatis:</p>
+                        <a id="gphotos-picker-anchor" href="#" target="_blank" rel="noopener noreferrer" class="text-blip-orange font-bold underline break-all"></a>
+                    </div>
+
+                    <div id="gphotos-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"></div>
+                </div>
+            </div>
+
+            <!-- Footer Modal -->
+            <div class="px-4 sm:px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-2">
+                <span id="gimport-selected-count" class="text-xs font-bold text-slate-700 dark:text-slate-200">
+                    0 foto dipilih
+                </span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeGoogleImportModal()"
+                        class="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold transition cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="button" id="gimport-confirm-btn" onclick="importSelectedGooglePhotos()"
+                        class="px-4 py-2 rounded-xl bg-blip-orange hover:bg-blip-orangeHover disabled:opacity-50 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                        Import ke Site
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- ================================================================== -->
     <!-- LOGIKA JAVASCRIPT APLIKASI                                         -->
@@ -2013,18 +2188,16 @@
             if (input) input.click();
         }
 
-        async function handleMultiFiles(rowId, fileList) {
-            if (!fileList || fileList.length === 0) return;
+        async function addImageBlobsToRow(rowId, blobs) {
             const row = appState.rows.find(r => r.id === rowId);
-            if (!row) return;
+            if (!row || !Array.isArray(blobs) || blobs.length === 0) return 0;
             row.photos = (row.photos || []).filter(Boolean);
 
-            const files = Array.from(fileList);
             let addedCount = 0;
-            for (const file of files) {
+            for (const blob of blobs) {
                 if (row.photos.length >= row.maxPhotos) break;
                 try {
-                    const compressed = await compressImageFile(file);
+                    const compressed = await compressImageFile(blob);
                     const nextIdx = row.photos.length;
                     row.photos.push({
                         id: uid('photo'),
@@ -2040,10 +2213,17 @@
             }
             renderAll();
             scheduleAutoSave();
+            return addedCount;
+        }
+
+        async function handleMultiFiles(rowId, fileList) {
+            if (!fileList || fileList.length === 0) return;
+            const addedCount = await addImageBlobsToRow(rowId, Array.from(fileList));
             if (addedCount > 0) {
                 showToast(`${addedCount} foto berhasil ditambahkan.`, 'success');
             } else {
-                showToast(`Slot foto sudah penuh (${row.maxPhotos} foto).`, 'warning');
+                const row = appState.rows.find(r => r.id === rowId);
+                showToast(`Slot foto sudah penuh (${row ? row.maxPhotos : 6} foto).`, 'warning');
             }
         }
 
@@ -2151,10 +2331,20 @@
                                 Dokumentasi Foto (${photos.length}/${row.maxPhotos})
                             </span>
                         </div>
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
                             <button type="button" onclick="toggleMaxPhotos('${row.id}')"
                                 class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-medium transition cursor-pointer">
                                 ${row.maxPhotos === 6 ? '+8 Slot' : '6 Slot'}
+                            </button>
+                            <button type="button" onclick="openGoogleImportModal('${row.id}', 'drive')" title="Import foto dari Google Drive"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold transition cursor-pointer">
+                                <i data-lucide="hard-drive" class="w-3 h-3 text-blue-600 dark:text-blue-400"></i>
+                                <span>Google Drive</span>
+                            </button>
+                            <button type="button" onclick="openGoogleImportModal('${row.id}', 'photos')" title="Import foto dari Google Photos"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold transition cursor-pointer">
+                                <i data-lucide="images" class="w-3 h-3 text-emerald-600 dark:text-emerald-400"></i>
+                                <span>Google Photos</span>
                             </button>
                             <button type="button" onclick="triggerMultiUpload('${row.id}')"
                                 class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-blip-orange hover:bg-blip-orange dark:hover:bg-blip-orangeHover text-white text-[11px] font-semibold transition cursor-pointer">
@@ -2824,9 +3014,9 @@
                     }));
                 });
 
-                // 2. Tabel Resume Utama (6 Kolom)
+                // 2. Tabel Resume Utama (6 Kolom, total lebar 10200 DXA = ~180mm sesuai margin A4 15mm kiri/kanan)
                 const headerLabels = ['No', 'Site', 'Kegiatan', 'Waktu', 'Status', 'Keterangan'];
-                const colWidths = [550, 2300, 2000, 1450, 1050, 2150];
+                const colWidths = [550, 2500, 2150, 1550, 1150, 2300];
 
                 const headerRow = new TableRow({
                     tableHeader: true,
@@ -2896,7 +3086,7 @@
                 });
 
                 docChildren.push(new Table({
-                    width: { size: 9500, type: WidthType.DXA },
+                    width: { size: 10200, type: WidthType.DXA },
                     columnWidths: colWidths,
                     rows: [headerRow, ...bodyRows]
                 }));
@@ -2925,7 +3115,7 @@
                     if (validPhotos.length === 0) {
                         photoTableRows.push(new TableRow({
                             children: [0, 1].map(() => new TableCell({
-                                width: { size: 4750, type: WidthType.DXA },
+                                width: { size: 5100, type: WidthType.DXA },
                                 borders: cellBorders,
                                 verticalAlign: VerticalAlign.CENTER,
                                 children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: ' ', size: 20 })] })]
@@ -2938,23 +3128,23 @@
                             const imgCells = pair.map(photo => {
                                 if (!photo || !photo.dataUrl) {
                                     return new TableCell({
-                                        width: { size: 4750, type: WidthType.DXA },
+                                        width: { size: 5100, type: WidthType.DXA },
                                         borders: cellBorders,
                                         verticalAlign: VerticalAlign.CENTER,
                                         children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [] })]
                                     });
                                 }
 
-                                const maxW = 240;
+                                const maxW = 245;
                                 const maxH = 310;
-                                let targetW = photo.width || 240;
+                                let targetW = photo.width || 245;
                                 let targetH = photo.height || 310;
                                 const ratio = Math.min(maxW / targetW, maxH / targetH);
                                 targetW = Math.round(targetW * ratio);
                                 targetH = Math.round(targetH * ratio);
 
                                 return new TableCell({
-                                    width: { size: 4750, type: WidthType.DXA },
+                                    width: { size: 5100, type: WidthType.DXA },
                                     borders: cellBorders,
                                     verticalAlign: VerticalAlign.CENTER,
                                     children: [
@@ -2976,7 +3166,7 @@
                             });
 
                             const captionCells = pair.map(photo => new TableCell({
-                                width: { size: 4750, type: WidthType.DXA },
+                                width: { size: 5100, type: WidthType.DXA },
                                 borders: cellBorders,
                                 verticalAlign: VerticalAlign.CENTER,
                                 children: [
@@ -3000,8 +3190,8 @@
                     }
 
                     docChildren.push(new Table({
-                        width: { size: 9500, type: WidthType.DXA },
-                        columnWidths: [4750, 4750],
+                        width: { size: 10200, type: WidthType.DXA },
+                        columnWidths: [5100, 5100],
                         rows: photoTableRows
                     }));
                 }
@@ -3021,21 +3211,33 @@
                 });
 
                 // Header & Footer Kop Surat pada Dokumen Word (.DOCX)
-                // Header: 640x139 px (~2085 twips) + header offset 200 = 2285 twips -> margin top 2420 twips.
-                // Footer: 640x117 px (~1755 twips) + footer offset 180 = 1935 twips -> margin bottom 2050 twips.
+                // Keduanya diposisikan menempel penuh ke tepi halaman A4 (210mm = 794px pada 96 DPI) agar sama persis dengan Live Preview & .PDF.
+                // Header: 794x172 px (~45.5mm = 2580 twips) -> margin top 2680 twips (~47.3mm).
+                // Footer: wave 348x135 px (~92x35.6mm) di kiri bawah tepi halaman + 3 baris teks sejajar margin kiri (850 twips = 15mm).
                 const docSectionHeaders = {};
                 if (composedHeaderUrl && composedHeaderUrl.startsWith('data:image/png')) {
                     docSectionHeaders.default = new Header({
                         children: [
                             new Paragraph({
-                                alignment: AlignmentType.CENTER,
-                                spacing: { before: 0, after: 80 },
+                                spacing: { before: 0, after: 0 },
                                 children: [
                                     new ImageRun({
                                         data: dataUrlToUint8Array(composedHeaderUrl),
                                         transformation: {
-                                            width: 640,
-                                            height: 139
+                                            width: 794,
+                                            height: 172
+                                        },
+                                        floating: {
+                                            behindDocument: true,
+                                            allowOverlap: true,
+                                            horizontalPosition: {
+                                                relative: HorizontalPositionRelativeFrom.PAGE,
+                                                align: HorizontalPositionAlign.LEFT
+                                            },
+                                            verticalPosition: {
+                                                relative: VerticalPositionRelativeFrom.PAGE,
+                                                align: VerticalPositionAlign.TOP
+                                            }
                                         }
                                     })
                                 ]
@@ -3049,7 +3251,7 @@
                     const footerFirstLineChildren = [];
                     if (composedFooterUrl && composedFooterUrl.startsWith('data:image/png')) {
                         const dims = headerAssetState.composedFooterWaveDims || { width: 514, height: 199 };
-                        const waveW = 340;
+                        const waveW = 348;
                         const waveH = Math.round(waveW * (dims.height / dims.width));
                         footerFirstLineChildren.push(
                             new ImageRun({
@@ -3148,12 +3350,16 @@
                     sections: [{
                         properties: {
                             page: {
+                                size: {
+                                    width: 11906,
+                                    height: 16838
+                                },
                                 margin: {
-                                    top: composedHeaderUrl ? 2420 : 850,
+                                    top: composedHeaderUrl ? 2680 : 850,
                                     header: 200,
                                     right: 850,
                                     bottom: headerAssetState.showFooter ? 1750 : 850,
-                                    footer: 340,
+                                    footer: 360,
                                     left: 850
                                 }
                             }
@@ -3363,6 +3569,557 @@
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#039;');
+        }
+
+        // ====================================================================
+        // IMPORT FOTO DARI GOOGLE DRIVE & GOOGLE PHOTOS
+        // ====================================================================
+        const GOOGLE_INTEGRATION_STORAGE_KEY = 'blip_google_integration_v1';
+        const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+        const PHOTOS_PICKER_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
+
+        const googleImportState = {
+            rowId: null,
+            activeTab: 'drive',
+            clientId: '',
+            proxyUrl: '',
+            driveToken: null,
+            photosToken: null,
+            driveItems: [],
+            driveNextPageToken: null,
+            photosItems: [],
+            selectedIds: new Set(),
+            pickerSessionId: null,
+            pickerPollTimer: null,
+            pickerPopup: null
+        };
+
+        function loadGoogleConfig() {
+            try {
+                const raw = localStorage.getItem(GOOGLE_INTEGRATION_STORAGE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (typeof parsed.clientId === 'string') googleImportState.clientId = parsed.clientId;
+                if (typeof parsed.proxyUrl === 'string') googleImportState.proxyUrl = parsed.proxyUrl;
+            } catch (e) {}
+        }
+
+        function saveGoogleConfig() {
+            const clientInput = document.getElementById('gimport-client-id');
+            const proxyInput = document.getElementById('gimport-proxy-url');
+            googleImportState.clientId = (clientInput ? clientInput.value : '').trim();
+            googleImportState.proxyUrl = (proxyInput ? proxyInput.value : '').trim();
+            try {
+                localStorage.setItem(GOOGLE_INTEGRATION_STORAGE_KEY, JSON.stringify({
+                    clientId: googleImportState.clientId,
+                    proxyUrl: googleImportState.proxyUrl
+                }));
+                showToast('Pengaturan OAuth & Proxy disimpan.', 'success');
+                document.getElementById('gimport-config-panel').classList.add('hidden');
+            } catch (e) {
+                showToast('Gagal menyimpan pengaturan Google.', 'error');
+            }
+        }
+
+        function toggleGoogleConfigPanel(forceOpen) {
+            const panel = document.getElementById('gimport-config-panel');
+            if (!panel) return;
+            const open = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
+            panel.classList.toggle('hidden', !open);
+        }
+
+        function getRemainingPhotoSlots(rowId) {
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return 0;
+            const count = (row.photos || []).filter(Boolean).length;
+            return Math.max(0, row.maxPhotos - count);
+        }
+
+        function updateGoogleSelectionCount() {
+            const el = document.getElementById('gimport-selected-count');
+            const btn = document.getElementById('gimport-confirm-btn');
+            const count = googleImportState.selectedIds.size;
+            if (el) el.textContent = `${count} foto dipilih`;
+            if (btn) btn.disabled = count === 0;
+        }
+
+        function handleGoogleModalKeyDown(e) {
+            if (e.key === 'Escape') {
+                closeGoogleImportModal();
+            }
+        }
+
+        function openGoogleImportModal(rowId, defaultTab = 'drive') {
+            loadGoogleConfig();
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+
+            const remaining = getRemainingPhotoSlots(rowId);
+            if (remaining <= 0) {
+                showToast(`Slot foto untuk "${row.site || 'Site'}" sudah penuh (${row.maxPhotos} foto).`, 'warning');
+                return;
+            }
+
+            googleImportState.rowId = rowId;
+            googleImportState.selectedIds.clear();
+
+            const clientInput = document.getElementById('gimport-client-id');
+            const proxyInput = document.getElementById('gimport-proxy-url');
+            if (clientInput) clientInput.value = googleImportState.clientId;
+            if (proxyInput) proxyInput.value = googleImportState.proxyUrl;
+
+            const slotInfo = document.getElementById('gimport-slot-info');
+            if (slotInfo) {
+                slotInfo.textContent = `Site: ${row.site || '(Belum diberi nama)'} — Sisa ${remaining} dari ${row.maxPhotos} slot foto`;
+            }
+
+            const warnEl = document.getElementById('gimport-file-protocol-warn');
+            if (warnEl) {
+                warnEl.classList.toggle('hidden', window.location.protocol !== 'file:');
+            }
+
+            const configPanel = document.getElementById('gimport-config-panel');
+            if (configPanel) {
+                configPanel.classList.toggle('hidden', Boolean(googleImportState.clientId));
+            }
+
+            const modal = document.getElementById('google-import-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.addEventListener('keydown', handleGoogleModalKeyDown);
+
+            switchGoogleImportTab(defaultTab);
+            updateGoogleSelectionCount();
+            lucide.createIcons();
+        }
+
+        function stopPhotosPickerPolling() {
+            if (googleImportState.pickerPollTimer) {
+                clearInterval(googleImportState.pickerPollTimer);
+                googleImportState.pickerPollTimer = null;
+            }
+        }
+
+        function closeGoogleImportModal() {
+            stopPhotosPickerPolling();
+            document.removeEventListener('keydown', handleGoogleModalKeyDown);
+            const modal = document.getElementById('google-import-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function switchGoogleImportTab(tab) {
+            googleImportState.activeTab = tab;
+            googleImportState.selectedIds.clear();
+            updateGoogleSelectionCount();
+
+            const titleEl = document.getElementById('gimport-modal-title');
+            const btnDrive = document.getElementById('gimport-btn-drive');
+            const btnPhotos = document.getElementById('gimport-btn-photos');
+            const tabDrive = document.getElementById('gimport-tab-drive');
+            const tabPhotos = document.getElementById('gimport-tab-photos');
+
+            if (tab === 'photos') {
+                if (titleEl) titleEl.textContent = 'Import Foto — Google Photos';
+                tabDrive.classList.add('hidden');
+                tabPhotos.classList.remove('hidden');
+                btnPhotos.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blip-orange text-white text-xs font-bold transition cursor-pointer';
+                btnDrive.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer';
+            } else {
+                if (titleEl) titleEl.textContent = 'Import Foto — Google Drive';
+                tabPhotos.classList.add('hidden');
+                tabDrive.classList.remove('hidden');
+                btnDrive.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blip-orange text-white text-xs font-bold transition cursor-pointer';
+                btnPhotos.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer';
+            }
+            lucide.createIcons();
+        }
+
+        function requestGoogleAccessToken(scope) {
+            return new Promise((resolve, reject) => {
+                if (window.location.protocol === 'file:') {
+                    reject(new Error('Login Google OAuth tidak bisa dijalankan dari file://. Buka lewat http://localhost atau https://.'));
+                    return;
+                }
+                if (!googleImportState.clientId) {
+                    toggleGoogleConfigPanel(true);
+                    reject(new Error('Masukkan Google OAuth 2.0 Client ID di Pengaturan OAuth terlebih dahulu.'));
+                    return;
+                }
+                if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
+                    reject(new Error('SDK Google Identity Services belum termuat. Periksa koneksi internet Anda.'));
+                    return;
+                }
+
+                const tokenClient = google.accounts.oauth2.initTokenClient({
+                    client_id: googleImportState.clientId,
+                    scope: scope,
+                    callback: (resp) => {
+                        if (resp.error) {
+                            reject(new Error(resp.error_description || resp.error));
+                            return;
+                        }
+                        resolve(resp.access_token);
+                    }
+                });
+                tokenClient.requestAccessToken({ prompt: '' });
+            });
+        }
+
+        function toggleGoogleItemSelection(itemId) {
+            const remaining = getRemainingPhotoSlots(googleImportState.rowId);
+            if (googleImportState.selectedIds.has(itemId)) {
+                googleImportState.selectedIds.delete(itemId);
+            } else {
+                if (googleImportState.selectedIds.size >= remaining) {
+                    showToast(`Maksimal memilih ${remaining} foto sesuai sisa slot.`, 'warning');
+                    return;
+                }
+                googleImportState.selectedIds.add(itemId);
+            }
+            if (googleImportState.activeTab === 'drive') {
+                renderGoogleDriveGrid();
+            } else {
+                renderGooglePhotosGrid();
+            }
+            updateGoogleSelectionCount();
+        }
+
+        // ---- GOOGLE DRIVE ----
+        async function connectAndListDrivePhotos(reset = true) {
+            const statusEl = document.getElementById('gdrive-status-msg');
+            try {
+                if (!googleImportState.driveToken) {
+                    if (statusEl) statusEl.textContent = 'Menghubungkan ke akun Google Drive...';
+                    googleImportState.driveToken = await requestGoogleAccessToken(DRIVE_SCOPE);
+                    const connectLabel = document.getElementById('gdrive-connect-label');
+                    if (connectLabel) connectLabel.textContent = 'Muat Ulang Drive';
+                }
+
+                if (reset) {
+                    googleImportState.driveItems = [];
+                    googleImportState.driveNextPageToken = null;
+                    googleImportState.selectedIds.clear();
+                    updateGoogleSelectionCount();
+                }
+
+                if (statusEl) statusEl.textContent = 'Mengambil daftar gambar dari Google Drive...';
+                const searchVal = (document.getElementById('gdrive-search-input').value || '').trim().replace(/'/g, "\\'");
+                let q = "mimeType contains 'image/' and trashed = false";
+                if (searchVal) {
+                    q += ` and name contains '${searchVal}'`;
+                }
+
+                const params = new URLSearchParams({
+                    q,
+                    pageSize: '24',
+                    fields: 'nextPageToken,files(id,name,mimeType,thumbnailLink)',
+                    orderBy: 'modifiedTime desc'
+                });
+                if (!reset && googleImportState.driveNextPageToken) {
+                    params.set('pageToken', googleImportState.driveNextPageToken);
+                }
+
+                const resp = await fetch(`https://www.googleapis.com/drive/v3/files?${params.toString()}`, {
+                    headers: { 'Authorization': `Bearer ${googleImportState.driveToken}` }
+                });
+                if (resp.status === 401) {
+                    googleImportState.driveToken = null;
+                    return connectAndListDrivePhotos(reset);
+                }
+                if (!resp.ok) {
+                    throw new Error(`Google Drive API error (${resp.status})`);
+                }
+                const data = await resp.json();
+                const files = Array.isArray(data.files) ? data.files : [];
+                googleImportState.driveItems = reset ? files : googleImportState.driveItems.concat(files);
+                googleImportState.driveNextPageToken = data.nextPageToken || null;
+
+                renderGoogleDriveGrid();
+                const moreWrap = document.getElementById('gdrive-load-more-wrap');
+                if (moreWrap) {
+                    moreWrap.classList.toggle('hidden', !googleImportState.driveNextPageToken);
+                }
+                if (statusEl) {
+                    statusEl.textContent = googleImportState.driveItems.length > 0
+                        ? `Menampilkan ${googleImportState.driveItems.length} foto dari Google Drive.`
+                        : 'Tidak ada file gambar ditemukan di Google Drive.';
+                }
+            } catch (err) {
+                if (statusEl) statusEl.textContent = err.message;
+                showToast(err.message, 'warning');
+            }
+        }
+
+        function renderGoogleDriveGrid() {
+            const grid = document.getElementById('gdrive-grid');
+            if (!grid) return;
+            grid.innerHTML = googleImportState.driveItems.map(file => {
+                const selected = googleImportState.selectedIds.has(file.id);
+                const thumb = file.thumbnailLink ? file.thumbnailLink.replace(/=s\d+$/, '=s320') : '';
+                return `
+                    <button type="button" data-item-id="${escapeHtml(file.id)}" onclick="toggleGoogleItemSelection(this.dataset.itemId)"
+                        class="text-left rounded-xl border p-1.5 transition cursor-pointer ${selected ? 'border-blip-orange ring-2 ring-blip-orange bg-orange-50/50 dark:bg-orange-950/30' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/70 hover:border-blip-orange'}">
+                        <div class="relative aspect-square rounded-lg bg-slate-100 dark:bg-slate-950 overflow-hidden flex items-center justify-center">
+                            ${thumb
+                                ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(file.name)}" class="w-full h-full object-cover" referrerpolicy="no-referrer">`
+                                : `<i data-lucide="image" class="w-6 h-6 text-slate-400"></i>`
+                            }
+                            <span class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${selected ? 'bg-blip-orange text-white' : 'bg-slate-900/60 text-white'}">
+                                ${selected ? '✓' : '+'}
+                            </span>
+                        </div>
+                        <p class="mt-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtml(file.name)}</p>
+                    </button>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function buildProxiedUrl(targetUrl) {
+            const proxy = (googleImportState.proxyUrl || '').trim();
+            if (!proxy) return targetUrl;
+            if (proxy.includes('{url}')) {
+                return proxy.replace('{url}', encodeURIComponent(targetUrl));
+            }
+            return proxy + encodeURIComponent(targetUrl);
+        }
+
+        async function fetchImageBlobWithAuth(url, token) {
+            // 1. Jika user mengonfigurasi proxy URL, lewatkan lewat proxy dengan token opsional di query/header
+            if (googleImportState.proxyUrl) {
+                const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+                const resp = await fetch(buildProxiedUrl(url), { headers });
+                if (!resp.ok) throw new Error(`Proxy gagal mengunduh gambar (${resp.status})`);
+                return await resp.blob();
+            }
+
+            // 2. Coba fetch langsung dari browser
+            const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+            const resp = await fetch(url, { headers });
+            if (!resp.ok) throw new Error(`Gagal mengunduh gambar (${resp.status})`);
+            return await resp.blob();
+        }
+
+        async function importFromDriveShareLink() {
+            const input = document.getElementById('gdrive-link-input');
+            const rawUrl = (input ? input.value : '').trim();
+            if (!rawUrl) {
+                showToast('Tempel link file Google Drive terlebih dahulu.', 'warning');
+                return;
+            }
+
+            const match = rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+            if (!match) {
+                showToast('Format link Google Drive tidak dikenali.', 'error');
+                return;
+            }
+            const fileId = match[1];
+            const directUrl = `https://drive.google.com/uc?export=download&id=${fileId}`;
+
+            try {
+                let blob;
+                if (googleImportState.driveToken) {
+                    blob = await fetchImageBlobWithAuth(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, googleImportState.driveToken);
+                } else {
+                    blob = await fetchImageBlobWithAuth(directUrl, null);
+                }
+                const added = await addImageBlobsToRow(googleImportState.rowId, [blob]);
+                if (added > 0) {
+                    input.value = '';
+                    showToast('Foto dari link Google Drive berhasil diimpor.', 'success');
+                    closeGoogleImportModal();
+                }
+            } catch (err) {
+                showToast('Gagal mengimpor dari link (CORS browser atau file belum publik). Hubungkan akun Drive atau isi Media Proxy URL di Pengaturan OAuth.', 'warning');
+            }
+        }
+
+        // ---- GOOGLE PHOTOS (PICKER API) ----
+        async function startGooglePhotosPicker() {
+            const statusEl = document.getElementById('gphotos-status-msg');
+            const linkBox = document.getElementById('gphotos-picker-link-box');
+            const anchor = document.getElementById('gphotos-picker-anchor');
+            const fetchBtn = document.getElementById('gphotos-fetch-btn');
+
+            try {
+                if (!googleImportState.photosToken) {
+                    if (statusEl) statusEl.textContent = 'Menghubungkan ke akun Google Photos...';
+                    googleImportState.photosToken = await requestGoogleAccessToken(PHOTOS_PICKER_SCOPE);
+                }
+
+                if (statusEl) statusEl.textContent = 'Membuat sesi Google Photos Picker...';
+                const resp = await fetch('https://photospicker.googleapis.com/v1/sessions', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${googleImportState.photosToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                if (resp.status === 401) {
+                    googleImportState.photosToken = null;
+                    return startGooglePhotosPicker();
+                }
+                if (!resp.ok) {
+                    throw new Error(`Google Photos Picker API error (${resp.status})`);
+                }
+                const session = await resp.json();
+                googleImportState.pickerSessionId = session.id;
+                googleImportState.photosItems = [];
+                googleImportState.selectedIds.clear();
+                renderGooglePhotosGrid();
+                updateGoogleSelectionCount();
+
+                if (anchor && linkBox && session.pickerUri) {
+                    anchor.href = session.pickerUri;
+                    anchor.textContent = session.pickerUri;
+                    linkBox.classList.remove('hidden');
+                }
+                if (fetchBtn) fetchBtn.classList.remove('hidden');
+
+                googleImportState.pickerPopup = window.open(session.pickerUri, 'blip_gphotos_picker', 'width=920,height=680');
+                if (statusEl) {
+                    statusEl.textContent = 'Silakan pilih foto di jendela Google Photos Picker, lalu klik Selesai. Aplikasi sedang menunggu pilihan Anda...';
+                }
+
+                stopPhotosPickerPolling();
+                googleImportState.pickerPollTimer = setInterval(pollGooglePhotosSession, 2500);
+            } catch (err) {
+                if (statusEl) statusEl.textContent = err.message;
+                showToast(err.message, 'warning');
+            }
+        }
+
+        async function pollGooglePhotosSession() {
+            if (!googleImportState.pickerSessionId || !googleImportState.photosToken) return;
+            try {
+                const resp = await fetch(`https://photospicker.googleapis.com/v1/sessions/${encodeURIComponent(googleImportState.pickerSessionId)}`, {
+                    headers: { 'Authorization': `Bearer ${googleImportState.photosToken}` }
+                });
+                if (!resp.ok) return;
+                const session = await resp.json();
+                if (session.mediaItemsSet) {
+                    stopPhotosPickerPolling();
+                    if (googleImportState.pickerPopup && !googleImportState.pickerPopup.closed) {
+                        googleImportState.pickerPopup.close();
+                    }
+                    await fetchPickedGooglePhotos();
+                }
+            } catch (e) {}
+        }
+
+        async function fetchPickedGooglePhotos() {
+            const statusEl = document.getElementById('gphotos-status-msg');
+            if (!googleImportState.pickerSessionId || !googleImportState.photosToken) return;
+            stopPhotosPickerPolling();
+
+            try {
+                if (statusEl) statusEl.textContent = 'Mengambil daftar foto yang dipilih...';
+                const resp = await fetch(`https://photospicker.googleapis.com/v1/mediaItems?sessionId=${encodeURIComponent(googleImportState.pickerSessionId)}`, {
+                    headers: { 'Authorization': `Bearer ${googleImportState.photosToken}` }
+                });
+                if (!resp.ok) {
+                    throw new Error(`Gagal mengambil item Google Photos (${resp.status})`);
+                }
+                const data = await resp.json();
+                const allItems = Array.isArray(data.mediaItems) ? data.mediaItems : [];
+                googleImportState.photosItems = allItems.filter(item =>
+                    item && item.mediaFile && (!item.mediaFile.mimeType || item.mediaFile.mimeType.startsWith('image/'))
+                );
+
+                // Auto-select hingga batas sisa slot
+                const remaining = getRemainingPhotoSlots(googleImportState.rowId);
+                googleImportState.selectedIds.clear();
+                googleImportState.photosItems.slice(0, remaining).forEach(it => googleImportState.selectedIds.add(it.id));
+
+                renderGooglePhotosGrid();
+                updateGoogleSelectionCount();
+
+                // Hapus sesi Picker sesuai praktik terbaik Google Photos API
+                fetch(`https://photospicker.googleapis.com/v1/sessions/${encodeURIComponent(googleImportState.pickerSessionId)}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${googleImportState.photosToken}` }
+                }).catch(() => {});
+
+                if (statusEl) {
+                    statusEl.textContent = googleImportState.photosItems.length > 0
+                        ? `${googleImportState.photosItems.length} foto diterima dari Google Photos. Klik "Import ke Site".`
+                        : 'Belum ada foto yang dipilih di Google Photos Picker.';
+                }
+            } catch (err) {
+                if (statusEl) statusEl.textContent = err.message;
+                showToast(err.message, 'warning');
+            }
+        }
+
+        function renderGooglePhotosGrid() {
+            const grid = document.getElementById('gphotos-grid');
+            if (!grid) return;
+            grid.innerHTML = googleImportState.photosItems.map(item => {
+                const selected = googleImportState.selectedIds.has(item.id);
+                const label = (item.mediaFile && item.mediaFile.filename) || 'Google Photo';
+                return `
+                    <button type="button" data-item-id="${escapeHtml(item.id)}" onclick="toggleGoogleItemSelection(this.dataset.itemId)"
+                        class="text-left rounded-xl border p-2 transition cursor-pointer ${selected ? 'border-blip-orange ring-2 ring-blip-orange bg-orange-50/50 dark:bg-orange-950/30' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/70 hover:border-blip-orange'}">
+                        <div class="relative aspect-square rounded-lg bg-slate-100 dark:bg-slate-950 overflow-hidden flex flex-col items-center justify-center p-2 text-center">
+                            <i data-lucide="image" class="w-6 h-6 ${selected ? 'text-blip-orange' : 'text-slate-400'}"></i>
+                            <span class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Siap diimpor</span>
+                            <span class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${selected ? 'bg-blip-orange text-white' : 'bg-slate-900/60 text-white'}">
+                                ${selected ? '✓' : '+'}
+                            </span>
+                        </div>
+                        <p class="mt-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtml(label)}</p>
+                    </button>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        async function importSelectedGooglePhotos() {
+            const confirmBtn = document.getElementById('gimport-confirm-btn');
+            const origText = confirmBtn ? confirmBtn.textContent : 'Import ke Site';
+            if (confirmBtn) {
+                confirmBtn.disabled = true;
+                confirmBtn.textContent = 'Mengunduh...';
+            }
+
+            try {
+                const blobs = [];
+                if (googleImportState.activeTab === 'drive') {
+                    const chosen = googleImportState.driveItems.filter(it => googleImportState.selectedIds.has(it.id));
+                    for (const file of chosen) {
+                        const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`;
+                        const blob = await fetchImageBlobWithAuth(url, googleImportState.driveToken);
+                        blobs.push(blob);
+                    }
+                } else {
+                    const chosen = googleImportState.photosItems.filter(it => googleImportState.selectedIds.has(it.id));
+                    for (const item of chosen) {
+                        const baseUrl = item.mediaFile && item.mediaFile.baseUrl;
+                        if (!baseUrl) continue;
+                        const blob = await fetchImageBlobWithAuth(`${baseUrl}=w1200-h1200`, googleImportState.photosToken);
+                        blobs.push(blob);
+                    }
+                }
+
+                const addedCount = await addImageBlobsToRow(googleImportState.rowId, blobs);
+                if (addedCount > 0) {
+                    showToast(`${addedCount} foto berhasil diimpor ke site.`, 'success');
+                    closeGoogleImportModal();
+                } else {
+                    showToast('Tidak ada foto yang berhasil ditambahkan.', 'warning');
+                }
+            } catch (err) {
+                console.error('Google import error:', err);
+                showToast('Gagal mengunduh gambar dari browser (kemungkinan terblokir CORS). Isi Media Proxy URL di Pengaturan OAuth untuk ekspor PDF/DOCX.', 'error');
+            } finally {
+                if (confirmBtn) {
+                    confirmBtn.disabled = googleImportState.selectedIds.size === 0;
+                    confirmBtn.textContent = origText;
+                }
+            }
         }
     </script>
 </body>
