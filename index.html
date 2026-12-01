@@ -14,6 +14,8 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- Docx.js UMD untuk Generate File .DOCX Asli -->
     <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+    <!-- html2pdf.js untuk Direct Download .PDF Sesuai Live Preview -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
     <script>
         tailwind.config = {
@@ -285,19 +287,19 @@
                         <span>Reset</span>
                     </button>
 
-                    <button type="button" onclick="printDocument()" title="Cetak atau Simpan sebagai PDF"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 text-xs font-semibold transition cursor-pointer">
-                        <i data-lucide="printer" class="w-3.5 h-3.5 text-emerald-400"></i>
-                        <span>PDF</span>
-                    </button>
-
                     <button type="button" id="btn-toggle-preview" onclick="toggleLivePreview()" title="Buka atau Sembunyikan Live Preview"
                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition cursor-pointer">
                         <i data-lucide="eye" class="w-3.5 h-3.5 text-blip-orange"></i>
                         <span id="label-toggle-preview">Live Preview</span>
                     </button>
 
-                    <button type="button" id="btn-download-docx" onclick="generateAndDownloadDocx()"
+                    <button type="button" id="btn-download-pdf" onclick="generateAndDownloadPdf()" title="Download File PDF Sesuai Preview"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                        <span>Download .PDF</span>
+                    </button>
+
+                    <button type="button" id="btn-download-docx" onclick="generateAndDownloadDocx()" title="Download File Word (.DOCX) Sesuai Preview"
                         class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blip-orange hover:bg-blip-orangeHover text-white text-xs font-bold shadow-sm transition cursor-pointer">
                         <i data-lucide="file-down" class="w-4 h-4"></i>
                         <span>Download .DOCX</span>
@@ -310,12 +312,13 @@
                         class="p-2 rounded-xl bg-slate-800 text-amber-300 border border-slate-700 cursor-pointer">
                         <i id="theme-icon-mobile" data-lucide="moon" class="w-4 h-4"></i>
                     </button>
-                    <button type="button" onclick="confirmLoadSampleData()" title="Muat Contoh"
-                        class="p-2 rounded-xl bg-slate-800 text-amber-300 border border-slate-700 cursor-pointer">
-                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <button type="button" id="btn-download-pdf-mobile" onclick="generateAndDownloadPdf()" title="Download .PDF"
+                        class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">
+                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                        <span>.PDF</span>
                     </button>
-                    <button type="button" id="btn-download-docx-mobile" onclick="generateAndDownloadDocx()"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blip-orange hover:bg-blip-orangeHover text-white text-xs font-bold transition cursor-pointer">
+                    <button type="button" id="btn-download-docx-mobile" onclick="generateAndDownloadDocx()" title="Download .DOCX"
+                        class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-blip-orange hover:bg-blip-orangeHover text-white text-xs font-bold transition cursor-pointer">
                         <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
                         <span>.DOCX</span>
                     </button>
@@ -346,10 +349,10 @@
                 <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                 <span>Preview</span>
             </button>
-            <button type="button" onclick="printDocument()"
+            <button type="button" onclick="generateAndDownloadPdf()"
                 class="py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-slate-800 text-emerald-400 transition cursor-pointer">
-                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
-                <span>PDF</span>
+                <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                <span>Export PDF</span>
             </button>
         </div>
     </nav>
@@ -497,9 +500,14 @@
                     </span>
                 </div>
                 <div class="flex items-center gap-2">
+                    <button type="button" onclick="generateAndDownloadPdf()" class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">
+                        Export .PDF
+                    </button>
+                    <span class="text-slate-300 dark:text-slate-700">|</span>
                     <button type="button" onclick="generateAndDownloadDocx()" class="text-[11px] font-bold text-blip-orange hover:underline cursor-pointer">
                         Export .DOCX
                     </button>
+                    <span class="text-slate-300 dark:text-slate-700">|</span>
                     <button type="button" onclick="toggleLivePreview(false)" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer">
                         Tutup
                     </button>
@@ -745,7 +753,7 @@
         }
 
         // Nama File Output Otomatis (Contoh: "Laporan_Aktivitas_Harian_Teknis_Mataram_05 NOVEMBER.docx")
-        function getGeneratedFilename() {
+        function getGeneratedFilename(ext = 'docx') {
             const areaClean = (appState.area || 'Area').trim().replace(/[\\/:*?"<>|]/g, '') || 'Area';
             const raw = appState.reportDate || getTodayDateString();
             const parts = raw.split('-');
@@ -756,7 +764,7 @@
                 const monthUpper = BULAN_ID_UPPER[monthIdx] || parts[1];
                 dateSuffix = `${dayPadded} ${monthUpper}`;
             }
-            return `Laporan_Aktivitas_Harian_Teknis_${areaClean}_${dateSuffix}.docx`;
+            return `Laporan_Aktivitas_Harian_Teknis_${areaClean}_${dateSuffix}.${ext}`;
         }
 
         // Memuat State dari LocalStorage
@@ -1985,6 +1993,104 @@
         }
 
         // ====================================================================
+        // GENERATOR & EXPORT FILE PDF LANGSUNG SESUAI LIVE PREVIEW
+        // ====================================================================
+        async function generateAndDownloadPdf() {
+            // Pastikan Live Preview selalu ter-render terbaru agar identik 100%
+            renderLivePreview();
+
+            const sourcePreview = document.getElementById('word-document-preview');
+            if (!sourcePreview) return;
+
+            if (typeof window.html2pdf === 'undefined') {
+                showToast('Library PDF belum siap, membuka dialog cetak PDF browser...', 'warning');
+                printDocument();
+                return;
+            }
+
+            const btnDesktop = document.getElementById('btn-download-pdf');
+            const btnMobile = document.getElementById('btn-download-pdf-mobile');
+            const origDesktop = btnDesktop ? btnDesktop.innerHTML : '';
+            const origMobile = btnMobile ? btnMobile.innerHTML : '';
+
+            if (btnDesktop) {
+                btnDesktop.disabled = true;
+                btnDesktop.innerHTML = `<span>Membuat .PDF...</span>`;
+            }
+            if (btnMobile) {
+                btnMobile.disabled = true;
+                btnMobile.innerHTML = `<span>...</span>`;
+            }
+
+            // Buat kloning elemen A4 off-screen agar rapi tanpa terpengaruh mode tersembunyi/scroll
+            const cloneWrapper = document.createElement('div');
+            cloneWrapper.style.position = 'fixed';
+            cloneWrapper.style.left = '-10000px';
+            cloneWrapper.style.top = '0';
+            cloneWrapper.style.width = '794px'; // Lebar A4 pada 96 DPI
+            cloneWrapper.style.background = '#FFFFFF';
+            cloneWrapper.style.zIndex = '-1';
+
+            const clonedPaper = sourcePreview.cloneNode(true);
+            clonedPaper.style.boxShadow = 'none';
+            clonedPaper.style.border = 'none';
+            clonedPaper.style.borderRadius = '0';
+            clonedPaper.style.padding = '24px 28px';
+            clonedPaper.style.width = '100%';
+            clonedPaper.style.background = '#FFFFFF';
+            clonedPaper.style.color = '#000000';
+
+            // Hapus atribut contenteditable pada kloning agar bersih saat dirender ke PDF
+            clonedPaper.querySelectorAll('[contenteditable]').forEach(el => {
+                el.removeAttribute('contenteditable');
+                el.classList.remove('preview-editable');
+            });
+
+            cloneWrapper.appendChild(clonedPaper);
+            document.body.appendChild(cloneWrapper);
+
+            try {
+                const filename = getGeneratedFilename('pdf');
+                const opt = {
+                    margin: [10, 10, 10, 10],
+                    filename: filename,
+                    image: { type: 'jpeg', quality: 0.96 },
+                    html2canvas: {
+                        scale: 2,
+                        useCORS: true,
+                        backgroundColor: '#FFFFFF',
+                        logging: false
+                    },
+                    jsPDF: {
+                        unit: 'mm',
+                        format: 'a4',
+                        orientation: 'portrait'
+                    },
+                    pagebreak: { mode: ['css', 'legacy'], avoid: ['.site-photo-block', 'tr'] }
+                };
+
+                await window.html2pdf().set(opt).from(clonedPaper).save();
+                showToast(`File "${filename}" berhasil diunduh sesuai preview.`, 'success');
+            } catch (err) {
+                console.error('Export PDF error:', err);
+                showToast(`Gagal mengekspor .PDF: ${err.message}`, 'error');
+            } finally {
+                if (cloneWrapper.parentNode) {
+                    cloneWrapper.parentNode.removeChild(cloneWrapper);
+                }
+                if (btnDesktop) {
+                    btnDesktop.disabled = false;
+                    btnDesktop.innerHTML = origDesktop;
+                }
+                if (btnMobile) {
+                    btnMobile.disabled = false;
+                    btnMobile.innerHTML = origMobile;
+                }
+                lucide.createIcons();
+            }
+        }
+
+        // ====================================================================
         // GENERATOR & EXPORT FILE MICROSOFT WORD (.DOCX ASLI)
         // ====================================================================
         function dataUrlToUint8Array(dataUrl) {
@@ -2269,7 +2375,7 @@
                 });
 
                 const blob = await Packer.toBlob(doc);
-                const filename = getGeneratedFilename();
+                const filename = getGeneratedFilename('docx');
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
