@@ -1,0 +1,2565 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Technical Activity Report - PT BLIP Integrator Provider</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Docx.js UMD untuk Generate File .DOCX Asli -->
+    <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        blip: {
+                            orange: '#FB5F08',
+                            orangeHover: '#E04F00',
+                            light: '#FFF3EC',
+                            border: '#FDBA8C',
+                            slate: '#0F172A',
+                            slate850: '#162032'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F4F6F9;
+            color: #0F172A;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        html.dark body {
+            background-color: #0B1120;
+            color: #F1F5F9;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F1F5F9;
+        }
+        html.dark ::-webkit-scrollbar-track {
+            background: #0F172A;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 9999px;
+        }
+        html.dark ::-webkit-scrollbar-thumb {
+            background: #334155;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+
+        /* Gaya Kertas Dokumen Word / A4 di Live Preview (Tetap Kertas Putih Formal) */
+        .word-paper {
+            font-family: 'Calibri', 'Carlito', 'Arial', sans-serif;
+            color: #000000;
+            background: #FFFFFF;
+            box-shadow: 0 14px 35px -8px rgba(15, 23, 42, 0.16), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+            border: 1px solid #CBD5E1;
+        }
+        html.dark .word-paper {
+            box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.65);
+            border-color: #334155;
+        }
+
+        .word-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11pt;
+            color: #000000;
+        }
+        .word-table th,
+        .word-table td {
+            border: 1px solid #000000;
+            padding: 5px 8px;
+            vertical-align: middle;
+        }
+        .word-table th {
+            background-color: #F1F5F9;
+            font-weight: 700;
+            text-align: center;
+        }
+        .preview-editable {
+            outline: none;
+            border-radius: 3px;
+            transition: background-color 0.15s ease, box-shadow 0.15s ease;
+            cursor: text;
+        }
+        .preview-editable:hover {
+            background-color: #FFF7ED;
+        }
+        .preview-editable:focus {
+            background-color: #FFEDD5;
+            box-shadow: inset 0 0 0 1.5px #FB5F08;
+        }
+
+        .word-photo-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            margin-top: 6px;
+            margin-bottom: 14px;
+            color: #000000;
+        }
+        .word-photo-table td {
+            border: 1px solid #000000;
+            padding: 6px;
+            text-align: center;
+            vertical-align: middle;
+            width: 50%;
+        }
+        .word-photo-table tr.caption-row td {
+            padding: 4px 6px;
+            font-size: 10.5pt;
+            font-weight: 500;
+            background-color: #FFFFFF;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Aturan Khusus Cetak / Save as PDF */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 14mm 14mm 14mm 14mm;
+            }
+            body {
+                background: #FFFFFF !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #main-layout {
+                display: block !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                max-width: 100% !important;
+            }
+            #preview-column {
+                display: block !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                position: static !important;
+                height: auto !important;
+                overflow: visible !important;
+                padding: 0 !important;
+            }
+            #word-document-preview {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+            .site-photo-block {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24 lg:pb-8 bg-[#F4F6F9] dark:bg-[#0B1120] text-slate-900 dark:text-slate-100">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="no-print fixed bottom-24 lg:bottom-5 right-4 sm:right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-2 sm:px-0"></div>
+
+    <!-- Custom Modal Konfirmasi -->
+    <div id="confirm-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 fade-in">
+            <div class="flex items-start gap-4">
+                <div class="p-3 rounded-xl bg-orange-100 dark:bg-orange-950/60 text-blip-orange shrink-0">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h3 id="modal-title" class="text-lg font-bold text-slate-900 dark:text-white">Konfirmasi</h3>
+                    <p id="modal-message" class="text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">Apakah Anda yakin?</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 mt-6">
+                <button type="button" id="modal-cancel-btn" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">
+                    Batal
+                </button>
+                <button type="button" id="modal-confirm-btn" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-blip-orange hover:bg-blip-orangeHover shadow-sm transition cursor-pointer">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- TOP HEADER BAR (SLATE #0F172A + BLIP ORANGE #FB5F08)                -->
+    <!-- ================================================================== -->
+    <header class="no-print bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-md text-white border-b border-slate-800 sticky top-0 z-40 shadow-sm">
+        <div class="max-w-[1440px] mx-auto px-3.5 sm:px-6 py-2.5">
+            <div class="flex items-center justify-between gap-2">
+                <!-- Logo & Judul -->
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blip-orange to-amber-500 flex items-center justify-center shrink-0 shadow-sm">
+                        <!-- Custom BLIP Robot-Head Emblem SVG -->
+                        <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="7" width="16" height="12" rx="4"/>
+                            <path d="M8 7V4"/>
+                            <path d="M16 7V4"/>
+                            <circle cx="9.5" cy="12.5" r="1.5" fill="currentColor"/>
+                            <circle cx="14.5" cy="12.5" r="1.5" fill="currentColor"/>
+                            <path d="M9 16c1.5 1 4.5 1 6 0"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">DAILY REPORT TEKNIS</h1>
+                            <span class="hidden md:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30">
+                                BLIP
+                            </span>
+                        </div>
+                        <p id="autosave-indicator" class="text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+                            Tersimpan otomatis
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Utama (PC & Tablet) -->
+                <div class="hidden sm:flex items-center gap-1.5 lg:gap-2">
+                    <button type="button" id="btn-theme-toggle" onclick="toggleTheme()" title="Ganti Light / Dark Mode"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition cursor-pointer">
+                        <i id="theme-icon" data-lucide="moon" class="w-3.5 h-3.5 text-amber-300"></i>
+                        <span id="theme-label" class="hidden xl:inline">Dark</span>
+                    </button>
+
+                    <button type="button" onclick="confirmLoadSampleData()" title="Muat Contoh Laporan"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition cursor-pointer">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>Contoh</span>
+                    </button>
+
+                    <button type="button" onclick="confirmResetEmpty()" title="Kosongkan Semua Input"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-950/80 text-slate-300 hover:text-rose-200 border border-slate-700 text-xs font-semibold transition cursor-pointer">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        <span>Reset</span>
+                    </button>
+
+                    <button type="button" onclick="printDocument()" title="Cetak atau Simpan sebagai PDF"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 text-xs font-semibold transition cursor-pointer">
+                        <i data-lucide="printer" class="w-3.5 h-3.5 text-emerald-400"></i>
+                        <span>PDF</span>
+                    </button>
+
+                    <button type="button" id="btn-toggle-preview" onclick="toggleLivePreview()" title="Buka atau Sembunyikan Live Preview"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition cursor-pointer">
+                        <i data-lucide="eye" class="w-3.5 h-3.5 text-blip-orange"></i>
+                        <span id="label-toggle-preview">Live Preview</span>
+                    </button>
+
+                    <button type="button" id="btn-download-docx" onclick="generateAndDownloadDocx()"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blip-orange hover:bg-blip-orangeHover text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                        <i data-lucide="file-down" class="w-4 h-4"></i>
+                        <span>Download .DOCX</span>
+                    </button>
+
+                    <button type="button" id="btn-open-zimbra" onclick="openZimbraModal()" title="Kirim Laporan via Email Zimbra"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                        <i data-lucide="mail-send" class="w-3.5 h-3.5"></i>
+                        <span>Zimbra</span>
+                    </button>
+                </div>
+
+                <!-- Tombol Aksi Ringkas di Mobile -->
+                <div class="flex sm:hidden items-center gap-1.5">
+                    <button type="button" id="btn-theme-toggle-mobile" onclick="toggleTheme()" title="Ganti Tema"
+                        class="p-2 rounded-xl bg-slate-800 text-amber-300 border border-slate-700 cursor-pointer">
+                        <i id="theme-icon-mobile" data-lucide="moon" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="confirmLoadSampleData()" title="Muat Contoh"
+                        class="p-2 rounded-xl bg-slate-800 text-amber-300 border border-slate-700 cursor-pointer">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="openZimbraModal()" title="Kirim via Zimbra"
+                        class="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white cursor-pointer">
+                        <i data-lucide="mail-send" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" id="btn-download-docx-mobile" onclick="generateAndDownloadDocx()"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blip-orange hover:bg-blip-orangeHover text-white text-xs font-bold transition cursor-pointer">
+                        <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                        <span>.DOCX</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Modal Integrasi Email Zimbra -->
+    <div id="zimbra-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-800 fade-in space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
+                        <i data-lucide="mail" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Kirim ke Email Zimbra</h3>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">Pilih email tujuan tertentu &amp; siapkan laporan harian</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeZimbraModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Pilih atau Tambah Email Tujuan Tersimpan -->
+            <div class="space-y-2">
+                <label class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">Pilih Email Tujuan Tersimpan</label>
+                <div id="zimbra-preset-recipients" class="flex flex-wrap gap-1.5">
+                    <!-- Di-render otomatis -->
+                </div>
+                <div class="flex gap-2 mt-1.5">
+                    <input type="email" id="zimbra-new-recipient" placeholder="Tambah email tujuan (cth: spv.mataram@blip.co.id)"
+                        class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-600">
+                    <button type="button" onclick="addZimbraRecipient()"
+                        class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-semibold transition cursor-pointer">
+                        Simpan
+                    </button>
+                </div>
+            </div>
+
+            <!-- Kepada (To) & CC -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label for="zimbra-to" class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">Kepada (To)</label>
+                    <input type="text" id="zimbra-to" placeholder="email1@domain.com, email2@domain.com"
+                        oninput="updateZimbraDraft('to', this.value)"
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-600">
+                </div>
+                <div>
+                    <label for="zimbra-cc" class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">CC (Opsional)</label>
+                    <input type="text" id="zimbra-cc" placeholder="cc@domain.com"
+                        oninput="updateZimbraDraft('cc', this.value)"
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-600">
+                </div>
+            </div>
+
+            <!-- Subjek Email -->
+            <div>
+                <label for="zimbra-subject" class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">Subjek Email</label>
+                <input type="text" id="zimbra-subject"
+                    oninput="updateZimbraDraft('subject', this.value)"
+                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-600">
+            </div>
+
+            <!-- Isi Ringkasan Email -->
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <label for="zimbra-body" class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">Isi Ringkasan Email</label>
+                    <button type="button" onclick="regenerateZimbraBody()" class="text-[11px] font-bold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer">
+                        Buat Ulang dari Laporan
+                    </button>
+                </div>
+                <textarea id="zimbra-body" rows="6"
+                    oninput="updateZimbraDraft('body', this.value)"
+                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 leading-relaxed focus:outline-none focus:ring-2 focus:ring-sky-600"></textarea>
+            </div>
+
+            <!-- Pengaturan Endpoint Zimbra API / Webmail -->
+            <details class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-xs">
+                <summary class="font-bold text-slate-700 dark:text-slate-200 cursor-pointer">Pengaturan Webmail &amp; API Zimbra (mail.blip.co.id)</summary>
+                <div class="mt-2.5 space-y-2">
+                    <div>
+                        <label for="zimbra-webmail-url" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            URL Zimbra Webmail
+                        </label>
+                        <input type="url" id="zimbra-webmail-url" value="https://mail.blip.co.id/" placeholder="https://mail.blip.co.id/"
+                            oninput="updateZimbraConfig('webmailUrl', this.value)"
+                            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-600">
+                    </div>
+                    <div>
+                        <label for="zimbra-webhook-url" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            URL Backend / Zimbra Proxy Endpoint (POST JSON)
+                        </label>
+                        <input type="url" id="zimbra-webhook-url" placeholder="https://api.perusahaan.com/zimbra/send-report"
+                            oninput="updateZimbraConfig('webhookUrl', this.value)"
+                            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-600">
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                        Klik <strong>Buka mail.blip.co.id</strong> untuk membuka webmail Zimbra secara langsung dan menyalin isi laporan ke clipboard, atau gunakan <strong>Buka Email Zimbra</strong> untuk mengunduh file <strong>.DOCX</strong> lalu membuka jendela tulis email.
+                    </p>
+                </div>
+            </details>
+
+            <!-- Tombol Aksi Zimbra -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="copyZimbraEmailText()"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>Salin Teks</span>
+                    </button>
+
+                    <button type="button" onclick="openBlipZimbraWebmail()"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
+                        <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+                        <span>Buka mail.blip.co.id</span>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="launchZimbraCompose()"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition cursor-pointer">
+                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                        <span>Buka Email Zimbra</span>
+                    </button>
+
+                    <button type="button" id="btn-send-zimbra-api" onclick="sendViaZimbraApi()"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blip-orange hover:bg-blip-orangeHover text-white text-xs font-bold transition cursor-pointer">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                        <span>Kirim API</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation Bar Khusus Mobile -->
+    <nav class="no-print sm:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-3 py-2">
+        <div class="grid grid-cols-3 gap-2">
+            <button type="button" id="mobile-tab-editor" onclick="setMobileTab('editor')"
+                class="py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-blip-orange text-white transition cursor-pointer">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                <span>Form (<span id="mobile-site-count">0</span>)</span>
+            </button>
+            <button type="button" id="mobile-tab-preview" onclick="setMobileTab('preview')"
+                class="py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-slate-800 text-slate-300 transition cursor-pointer">
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                <span>Preview</span>
+            </button>
+            <button type="button" onclick="printDocument()"
+                class="py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-slate-800 text-emerald-400 transition cursor-pointer">
+                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                <span>PDF</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ================================================================== -->
+    <!-- KONTEN UTAMA (EDITOR DI KIRI, PREVIEW OPSIONAL DI KANAN)           -->
+    <!-- ================================================================== -->
+    <main id="main-layout" class="max-w-[1440px] w-full mx-auto px-3.5 sm:px-6 pt-4 sm:pt-5 grid grid-cols-1 gap-5 flex-1">
+
+        <!-- KOLOM KIRI: FORM EDITOR -->
+        <div id="editor-column" class="space-y-4">
+
+            <!-- PANEL 1: IDENTITAS LAPORAN -->
+            <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
+                    <div class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-blip-orange text-white text-xs font-extrabold flex items-center justify-center">1</span>
+                        <h2 class="text-xs font-extrabold text-slate-800 dark:text-slate-100 uppercase tracking-wider">Identitas Laporan</h2>
+                    </div>
+                    <span id="filename-badge" class="text-[11px] font-mono bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 truncate max-w-full">
+                        Laporan_Aktivitas_Harian_Teknis_Mataram_05 NOVEMBER.docx
+                    </span>
+                </div>
+
+                <div class="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <!-- Area / Kota -->
+                    <div>
+                        <label for="input-area" class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Area / Kota</label>
+                        <input type="text" id="input-area" placeholder="Contoh: Mataram"
+                            oninput="updateConfig('area', this.value)"
+                            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                    </div>
+
+                    <!-- Mode Kerja -->
+                    <div>
+                        <label for="input-mode" class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Mode Kerja</label>
+                        <select id="input-mode" onchange="updateConfig('workMode', this.value)"
+                            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                            <option value="WFO">WFO</option>
+                            <option value="WFA">WFA</option>
+                            <option value="Standby">Standby</option>
+                            <option value="Mobile / Lapangan">Mobile / Lapangan</option>
+                        </select>
+                    </div>
+
+                    <!-- Tanggal Laporan -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label for="input-date" class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Tanggal</label>
+                            <button type="button" onclick="setTodayDate()" class="text-[11px] font-bold text-blip-orange hover:underline cursor-pointer">
+                                Hari Ini
+                            </button>
+                        </div>
+                        <input type="date" id="input-date" onchange="updateConfig('reportDate', this.value)"
+                            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                    </div>
+                </div>
+            </section>
+
+            <!-- PANEL 2: TABEL RESUME AKTIVITAS HARIAN -->
+            <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
+                    <div class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-blip-orange text-white text-xs font-extrabold flex items-center justify-center">2</span>
+                        <h2 class="text-xs font-extrabold text-slate-800 dark:text-slate-100 uppercase tracking-wider">Aktivitas Harian</h2>
+                        <span id="badge-total-rows" class="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold">0 Baris</span>
+                        <span id="badge-field-sites" class="px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/70 text-blip-orange text-[11px] font-bold">0 Site</span>
+                    </div>
+                </div>
+
+                <!-- Toolbar Cepat Tambah Baris -->
+                <div class="px-4 py-2.5 bg-slate-50/50 dark:bg-slate-800/25 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="quickAddOffice('Absen', '8.22', 'tepat waktu')"
+                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-medium transition cursor-pointer">
+                            <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400"></i>
+                            <span>+ Absen</span>
+                        </button>
+                        <button type="button" onclick="quickAddOffice('Doa Bersama', '8.35', 'doa bersama')"
+                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-medium transition cursor-pointer">
+                            <i data-lucide="users" class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400"></i>
+                            <span>+ Doa Bersama</span>
+                        </button>
+                        <button type="button" onclick="quickAddOffice('Daily report', '', '')"
+                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-medium transition cursor-pointer">
+                            <i data-lucide="file-check-2" class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400"></i>
+                            <span>+ Daily report</span>
+                        </button>
+                    </div>
+
+                    <button type="button" onclick="addFieldSiteRow()"
+                        class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blip-orange hover:bg-blip-orangeHover text-white text-xs font-bold shadow-xs transition cursor-pointer">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>Tambah Site</span>
+                    </button>
+                </div>
+
+                <!-- Datalist Saran Nama Site & Kegiatan -->
+                <datalist id="site-suggestions">
+                    <option value="office">
+                    <option value="Freshmarket Mataram">
+                    <option value="Mitra 10">
+                    <option value="English First">
+                    <option value="KLINIK UTAMA AKSIA">
+                    <option value="RS Mata Provinsi NTB">
+                    <option value="SMAN 4 Mataram">
+                    <option value="Pullman Lombok Mandalika">
+                </datalist>
+
+                <datalist id="activity-suggestions">
+                    <option value="absen">
+                    <option value="doa bersama">
+                    <option value="Reguler Visit">
+                    <option value="Request Visit">
+                    <option value="Maintenance FO">
+                    <option value="Maintenance VAS">
+                    <option value="Instalasi FO">
+                    <option value="Instalasi VAS">
+                    <option value="Dismantle">
+                    <option value="Preventive Infra">
+                </datalist>
+
+                <!-- Container Baris Aktivitas -->
+                <div id="activity-rows-container" class="p-4 space-y-3">
+                    <!-- Di-render secara dinamis -->
+                </div>
+            </section>
+
+            <!-- PANEL 3: DOKUMENTASI FOTO PER SITE (OTOMATIS SINKRON) -->
+            <section class="space-y-3">
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-2 shadow-xs">
+                    <div class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-blip-orange text-white text-xs font-extrabold flex items-center justify-center">3</span>
+                        <div>
+                            <h2 class="text-xs font-extrabold text-slate-800 dark:text-slate-100 uppercase tracking-wider">Foto per Site</h2>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Sinkron otomatis dengan baris <strong>Site Lapangan</strong> (grid 2 kolom).</p>
+                        </div>
+                    </div>
+                    <span id="badge-total-photos" class="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold">
+                        0 Foto
+                    </span>
+                </div>
+
+                <div id="photo-cards-container" class="space-y-4">
+                    <!-- Kartu Foto per Site Lapangan di-render otomatis di sini -->
+                </div>
+            </section>
+
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- KOLOM KANAN (OPSIONAL): LIVE PREVIEW DOKUMEN WORD/A4          -->
+        <!-- ============================================================== -->
+        <div id="preview-column" class="hidden lg:top-[64px] lg:max-h-[calc(100vh-82px)] lg:overflow-y-auto pb-6">
+            <div class="no-print flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-blip-orange"></span>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Live Preview Dokumen (.DOCX / A4)</h2>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/70 text-blip-orange">
+                        Klik teks di tabel untuk edit langsung
+                    </span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="generateAndDownloadDocx()" class="text-[11px] font-bold text-blip-orange hover:underline cursor-pointer">
+                        Export .DOCX
+                    </button>
+                    <button type="button" onclick="toggleLivePreview(false)" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+
+            <!-- Kertas A4 Putih Realistis -->
+            <div id="word-document-preview" class="word-paper rounded-xl p-5 sm:p-7 mx-auto">
+                <!-- Konten Dokumen Di-render Secara Real-Time -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ================================================================== -->
+    <!-- LOGIKA JAVASCRIPT APLIKASI                                         -->
+    <!-- ================================================================== -->
+    <script>
+        const STORAGE_KEY = 'blip_daily_technical_report_v2';
+        const THEME_STORAGE_KEY = 'blip_daily_report_theme_v1';
+
+        const DEFAULT_OPENING = 'Dengan Hormat,\nBerikut saya laporkan resume aktivitas harian {MODE} yang dilaksanakan pada tanggal {TANGGAL} untuk jenis pekerjaan dengan detail sebagai berikut :';
+        const DEFAULT_CLOSING = 'Demikian resume pekerjaan ini saya sampaikan, atas perhatian dan kerja samanya saya ucapkan terimakasih.';
+
+        const OFFICE_ACTIVITIES = [
+            'Absen',
+            'Doa Bersama',
+            'Daily report'
+        ];
+
+        const CAPTION_PRESETS = [
+            'Site',
+            'Lokasi pelanggan',
+            'Menunggu pic',
+            'Rack Server',
+            'Ruang Server',
+            'Perangkat',
+            'Posisi penempatan perangkat',
+            'Test Speed',
+            'Jalur Kabel',
+            'Jalur lastmile'
+        ];
+
+        const BULAN_ID_UPPER = [
+            'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI',
+            'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'
+        ];
+
+        const BULAN_ID_TITLE = [
+            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+        ];
+
+        // Generator ID Unik
+        function uid(prefix = 'id') {
+            return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        }
+
+        // Membuat Struktur Data Contoh (Sesuai Laporan_Aktivitas_Harian_Teknis_Mataram_05 NOVEMBER.docx)
+        function createSampleState() {
+            return {
+                area: 'Mataram',
+                workMode: 'WFO',
+                reportDate: '2026-11-05',
+                numberingMode: 'sequential',
+                openingText: DEFAULT_OPENING,
+                closingText: DEFAULT_CLOSING,
+                rows: [
+                    {
+                        id: uid('row'),
+                        type: 'office',
+                        site: 'office',
+                        activity: 'Absen',
+                        time: '8.22',
+                        startTime: '',
+                        endTime: '',
+                        status: 'done',
+                        remarks: 'tepat waktu',
+                        maxPhotos: 6,
+                        photos: []
+                    },
+                    {
+                        id: uid('row'),
+                        type: 'office',
+                        site: 'office',
+                        activity: 'Doa Bersama',
+                        time: '8.35',
+                        startTime: '',
+                        endTime: '',
+                        status: 'done',
+                        remarks: 'doa bersama',
+                        maxPhotos: 6,
+                        photos: []
+                    },
+                    {
+                        id: uid('row'),
+                        type: 'site',
+                        site: 'Freshmarket Mataram',
+                        activity: 'Reguler Visit',
+                        time: '',
+                        startTime: '',
+                        endTime: '',
+                        status: 'Done',
+                        remarks: '',
+                        maxPhotos: 6,
+                        photos: []
+                    },
+                    {
+                        id: uid('row'),
+                        type: 'site',
+                        site: 'Mitra 10',
+                        activity: 'Reguler Visit',
+                        time: '',
+                        status: 'Done',
+                        remarks: '',
+                        maxPhotos: 8,
+                        photos: []
+                    },
+                    {
+                        id: uid('row'),
+                        type: 'site',
+                        site: 'English First',
+                        activity: 'Reguler Visit',
+                        time: '',
+                        status: 'Done',
+                        remarks: '',
+                        maxPhotos: 6,
+                        photos: []
+                    },
+                    {
+                        id: uid('row'),
+                        type: 'site',
+                        site: 'KLINIK UTAMA AKSIA',
+                        activity: 'Reguler Visit',
+                        time: '',
+                        status: 'Done',
+                        remarks: '',
+                        maxPhotos: 6,
+                        photos: []
+                    }
+                ]
+            };
+        }
+
+        // Membuat Struktur Data Kosong Baru
+        function createEmptyState() {
+            return {
+                area: '',
+                workMode: 'WFO',
+                reportDate: getTodayDateString(),
+                numberingMode: 'sequential',
+                openingText: DEFAULT_OPENING,
+                closingText: DEFAULT_CLOSING,
+                rows: []
+            };
+        }
+
+        // State Global Aplikasi
+        let appState = createEmptyState();
+        let saveTimer = null;
+        let mobileTab = 'editor';
+        let isPreviewOpen = false;
+
+        const ZIMBRA_STORAGE_KEY = 'blip_zimbra_mail_config_v1';
+        const DEFAULT_ZIMBRA_WEBMAIL_URL = 'https://mail.blip.co.id/';
+        let zimbraState = {
+            recipients: [],
+            to: '',
+            cc: '',
+            subject: '',
+            body: '',
+            webmailUrl: DEFAULT_ZIMBRA_WEBMAIL_URL,
+            webhookUrl: ''
+        };
+
+        // ====================================================================
+        // INTEGRASI EMAIL ZIMBRA
+        // ====================================================================
+        function initTheme() {
+            let isDark = false;
+            try {
+                const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+                if (savedTheme === 'dark') {
+                    isDark = true;
+                } else if (savedTheme === 'light') {
+                    isDark = false;
+                } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    isDark = true;
+                }
+            } catch (e) {
+                isDark = false;
+            }
+            applyTheme(isDark, false);
+        }
+
+        function applyTheme(isDark, persist = true) {
+            const root = document.documentElement;
+            if (isDark) {
+                root.classList.add('dark');
+            } else {
+                root.classList.remove('dark');
+            }
+
+            const iconName = isDark ? 'sun' : 'moon';
+            const labelText = isDark ? 'Light' : 'Dark';
+
+            const iconEl = document.getElementById('theme-icon');
+            const iconMobileEl = document.getElementById('theme-icon-mobile');
+            const labelEl = document.getElementById('theme-label');
+
+            if (iconEl) iconEl.setAttribute('data-lucide', iconName);
+            if (iconMobileEl) iconMobileEl.setAttribute('data-lucide', iconName);
+            if (labelEl) labelEl.textContent = labelText;
+
+            if (persist) {
+                try {
+                    localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light');
+                } catch (e) {}
+            }
+
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        }
+
+        function toggleTheme() {
+            const nextDark = !document.documentElement.classList.contains('dark');
+            applyTheme(nextDark, true);
+        }
+
+        function loadZimbraConfig() {
+            try {
+                const raw = localStorage.getItem(ZIMBRA_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    zimbraState = {
+                        recipients: Array.isArray(parsed.recipients) ? parsed.recipients : [],
+                        to: parsed.to || '',
+                        cc: parsed.cc || '',
+                        subject: parsed.subject || '',
+                        body: parsed.body || '',
+                        webmailUrl: parsed.webmailUrl || DEFAULT_ZIMBRA_WEBMAIL_URL,
+                        webhookUrl: parsed.webhookUrl || ''
+                    };
+                } else {
+                    zimbraState.webmailUrl = DEFAULT_ZIMBRA_WEBMAIL_URL;
+                }
+            } catch (err) {
+                console.warn('Gagal memuat konfigurasi Zimbra:', err);
+                zimbraState.webmailUrl = DEFAULT_ZIMBRA_WEBMAIL_URL;
+            }
+        }
+
+        function saveZimbraConfig() {
+            try {
+                localStorage.setItem(ZIMBRA_STORAGE_KEY, JSON.stringify(zimbraState));
+            } catch (err) {
+                console.warn('Gagal menyimpan konfigurasi Zimbra:', err);
+            }
+        }
+
+        function buildDefaultZimbraSubject() {
+            const area = (appState.area || 'Mataram').trim();
+            const dateStr = getFormattedDateTitle();
+            return `Laporan Aktivitas Harian Teknis - ${area} (${dateStr})`;
+        }
+
+        function buildDefaultZimbraBody() {
+            const dateStr = getFormattedDateTitle();
+            const mode = appState.workMode || 'WFO';
+            const opening = (appState.openingText || DEFAULT_OPENING)
+                .replace(/\{MODE\}/g, mode)
+                .replace(/\{TANGGAL\}/g, dateStr);
+            const closing = appState.closingText || DEFAULT_CLOSING;
+
+            const lines = [opening, ''];
+            if (appState.rows.length === 0) {
+                lines.push('- (Belum ada aktivitas tercatat)');
+            } else {
+                appState.rows.forEach((row, idx) => {
+                    const site = row.site || '-';
+                    const act = row.activity || '-';
+                    const time = row.type === 'site' ? formatFieldTimeRange(row) : (row.time || '');
+                    const status = row.status || '-';
+                    const rem = row.remarks ? ` (${row.remarks})` : '';
+                    const timePart = time ? ` [${time}]` : '';
+                    lines.push(`${idx + 1}. ${site} - ${act}${timePart} - ${status}${rem}`);
+                });
+            }
+            lines.push('', closing, '', `Lampiran: ${getGeneratedFilename()}`);
+            return lines.join('\n');
+        }
+
+        function openZimbraModal() {
+            loadZimbraConfig();
+            if (!zimbraState.subject) {
+                zimbraState.subject = buildDefaultZimbraSubject();
+            }
+            if (!zimbraState.body) {
+                zimbraState.body = buildDefaultZimbraBody();
+            }
+            if (!zimbraState.webmailUrl) {
+                zimbraState.webmailUrl = DEFAULT_ZIMBRA_WEBMAIL_URL;
+            }
+
+            document.getElementById('zimbra-to').value = zimbraState.to;
+            document.getElementById('zimbra-cc').value = zimbraState.cc;
+            document.getElementById('zimbra-subject').value = zimbraState.subject;
+            document.getElementById('zimbra-body').value = zimbraState.body;
+            document.getElementById('zimbra-webmail-url').value = zimbraState.webmailUrl;
+            document.getElementById('zimbra-webhook-url').value = zimbraState.webhookUrl;
+
+            renderZimbraRecipients();
+
+            const modal = document.getElementById('zimbra-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeZimbraModal() {
+            const modal = document.getElementById('zimbra-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderZimbraRecipients() {
+            const container = document.getElementById('zimbra-preset-recipients');
+            if (!container) return;
+
+            if (zimbraState.recipients.length === 0) {
+                container.innerHTML = `<span class="text-[11px] text-slate-400">Belum ada email tujuan tersimpan. Tambahkan di bawah.</span>`;
+                return;
+            }
+
+            const activeList = (zimbraState.to || '')
+                .split(',')
+                .map(e => e.trim().toLowerCase())
+                .filter(Boolean);
+
+            container.innerHTML = zimbraState.recipients.map((email, idx) => {
+                const isSelected = activeList.includes(email.toLowerCase());
+                return `
+                    <div class="inline-flex items-center gap-1 rounded-lg border ${isSelected ? 'bg-sky-600 text-white border-sky-600' : 'bg-sky-50 text-sky-800 border-sky-200'} px-2 py-1 text-[11px] font-semibold">
+                        <button type="button" onclick="toggleZimbraRecipient('${escapeHtml(email)}')" class="cursor-pointer">
+                            ${escapeHtml(email)}
+                        </button>
+                        <button type="button" onclick="removeZimbraRecipient(${idx})" title="Hapus email"
+                            class="ml-0.5 opacity-75 hover:opacity-100 cursor-pointer">
+                            &times;
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function addZimbraRecipient() {
+            const input = document.getElementById('zimbra-new-recipient');
+            const email = (input.value || '').trim();
+            if (!email || !email.includes('@')) {
+                showToast('Masukkan alamat email Zimbra yang valid.', 'warning');
+                return;
+            }
+            const exists = zimbraState.recipients.some(e => e.toLowerCase() === email.toLowerCase());
+            if (!exists) {
+                zimbraState.recipients.push(email);
+            }
+            const currentTo = (zimbraState.to || '')
+                .split(',')
+                .map(s => s.trim())
+                .filter(Boolean);
+            if (!currentTo.some(s => s.toLowerCase() === email.toLowerCase())) {
+                currentTo.push(email);
+                zimbraState.to = currentTo.join(', ');
+                document.getElementById('zimbra-to').value = zimbraState.to;
+            }
+            input.value = '';
+            saveZimbraConfig();
+            renderZimbraRecipients();
+            showToast('Email tujuan Zimbra disimpan.', 'success');
+        }
+
+        function toggleZimbraRecipient(email) {
+            const current = (zimbraState.to || '')
+                .split(',')
+                .map(s => s.trim())
+                .filter(Boolean);
+            const idx = current.findIndex(s => s.toLowerCase() === email.toLowerCase());
+            if (idx >= 0) {
+                current.splice(idx, 1);
+            } else {
+                current.push(email);
+            }
+            zimbraState.to = current.join(', ');
+            document.getElementById('zimbra-to').value = zimbraState.to;
+            saveZimbraConfig();
+            renderZimbraRecipients();
+        }
+
+        function removeZimbraRecipient(index) {
+            zimbraState.recipients.splice(index, 1);
+            saveZimbraConfig();
+            renderZimbraRecipients();
+        }
+
+        function updateZimbraDraft(field, value) {
+            zimbraState[field] = value;
+            saveZimbraConfig();
+            if (field === 'to') {
+                renderZimbraRecipients();
+            }
+        }
+
+        function updateZimbraConfig(field, value) {
+            zimbraState[field] = value;
+            saveZimbraConfig();
+        }
+
+        function regenerateZimbraBody() {
+            zimbraState.subject = buildDefaultZimbraSubject();
+            zimbraState.body = buildDefaultZimbraBody();
+            document.getElementById('zimbra-subject').value = zimbraState.subject;
+            document.getElementById('zimbra-body').value = zimbraState.body;
+            saveZimbraConfig();
+            showToast('Ringkasan email diperbarui dari data laporan.', 'info');
+        }
+
+        function copyZimbraEmailText() {
+            const to = document.getElementById('zimbra-to').value.trim();
+            const subject = document.getElementById('zimbra-subject').value.trim();
+            const body = document.getElementById('zimbra-body').value;
+            const fullText = `Kepada: ${to || '-'}\nSubjek: ${subject}\n\n${body}`;
+
+            const temp = document.createElement('textarea');
+            temp.value = fullText;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast('Teks email berhasil disalin ke clipboard.', 'success');
+            } catch (err) {
+                showToast('Gagal menyalin teks.', 'error');
+            }
+            document.body.removeChild(temp);
+        }
+
+        function buildZimbraWebmailUrl(to, cc, subject, body) {
+            const rawBase = ((document.getElementById('zimbra-webmail-url')?.value || zimbraState.webmailUrl || DEFAULT_ZIMBRA_WEBMAIL_URL).trim()) || DEFAULT_ZIMBRA_WEBMAIL_URL;
+            const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+            const params = new URLSearchParams();
+            params.set('view', 'compose');
+            if (to) params.set('to', to);
+            if (cc) params.set('cc', cc);
+            if (subject) params.set('subject', subject);
+            if (body) params.set('body', body);
+            return `${normalizedBase}?${params.toString()}`;
+        }
+
+        async function openBlipZimbraWebmail() {
+            const to = document.getElementById('zimbra-to').value.trim();
+            const cc = document.getElementById('zimbra-cc').value.trim();
+            const subject = document.getElementById('zimbra-subject').value.trim() || buildDefaultZimbraSubject();
+            const body = document.getElementById('zimbra-body').value || buildDefaultZimbraBody();
+            const webmailUrl = ((document.getElementById('zimbra-webmail-url')?.value || zimbraState.webmailUrl || DEFAULT_ZIMBRA_WEBMAIL_URL).trim()) || DEFAULT_ZIMBRA_WEBMAIL_URL;
+
+            zimbraState.to = to;
+            zimbraState.cc = cc;
+            zimbraState.subject = subject;
+            zimbraState.body = body;
+            zimbraState.webmailUrl = webmailUrl;
+            saveZimbraConfig();
+
+            const temp = document.createElement('textarea');
+            temp.value = `Kepada: ${to || '-'}\nSubjek: ${subject}\n\n${body}`;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+            } catch (e) {}
+            document.body.removeChild(temp);
+
+            if (typeof generateAndDownloadDocx === 'function') {
+                try {
+                    await generateAndDownloadDocx();
+                } catch (err) {
+                    console.warn('Unduh .DOCX sebelum buka Zimbra:', err);
+                }
+            }
+
+            window.open(webmailUrl, '_blank', 'noopener,noreferrer');
+            showToast('File .DOCX diunduh, teks disalin, & mail.blip.co.id dibuka.', 'success');
+        }
+
+        async function launchZimbraCompose() {
+            const to = document.getElementById('zimbra-to').value.trim();
+            const cc = document.getElementById('zimbra-cc').value.trim();
+            const subject = document.getElementById('zimbra-subject').value.trim() || buildDefaultZimbraSubject();
+            const body = document.getElementById('zimbra-body').value || buildDefaultZimbraBody();
+
+            if (!to) {
+                showToast('Pilih atau isi minimal satu alamat email tujuan.', 'warning');
+                return;
+            }
+
+            zimbraState.to = to;
+            zimbraState.cc = cc;
+            zimbraState.subject = subject;
+            zimbraState.body = body;
+            saveZimbraConfig();
+
+            if (typeof generateAndDownloadDocx === 'function') {
+                try {
+                    await generateAndDownloadDocx();
+                } catch (err) {
+                    console.warn('Unduh .DOCX sebelum buka email:', err);
+                }
+            }
+
+            const zimbraComposeUrl = buildZimbraWebmailUrl(to, cc, subject, body);
+            window.open(zimbraComposeUrl, '_blank', 'noopener,noreferrer');
+            showToast('File .DOCX diunduh & jendela Zimbra mail.blip.co.id dibuka.', 'success');
+        }
+
+        async function openZimbraComposeWindow() {
+            const to = document.getElementById('zimbra-to').value.trim();
+            const cc = document.getElementById('zimbra-cc').value.trim();
+            const subject = document.getElementById('zimbra-subject').value.trim() || buildDefaultZimbraSubject();
+            const body = document.getElementById('zimbra-body').value || buildDefaultZimbraBody();
+
+            zimbraState.to = to;
+            zimbraState.cc = cc;
+            zimbraState.subject = subject;
+            zimbraState.body = body;
+            saveZimbraConfig();
+
+            if (typeof generateAndDownloadDocx === 'function') {
+                try {
+                    await generateAndDownloadDocx();
+                } catch (err) {
+                    console.warn('Unduh .DOCX sebelum buka email:', err);
+                }
+            }
+
+            const params = new URLSearchParams();
+            if (cc) params.set('cc', cc);
+            params.set('subject', subject);
+            params.set('body', body);
+
+            const mailtoUrl = `mailto:${encodeURIComponent(to)}?${params.toString()}`;
+            window.location.href = mailtoUrl;
+            showToast('File .DOCX diunduh & jendela email Zimbra dibuka.', 'success');
+        }
+
+        async function sendViaZimbraApi() {
+            const to = document.getElementById('zimbra-to').value.trim();
+            const cc = document.getElementById('zimbra-cc').value.trim();
+            const subject = document.getElementById('zimbra-subject').value.trim() || buildDefaultZimbraSubject();
+            const body = document.getElementById('zimbra-body').value || buildDefaultZimbraBody();
+            const webhookUrl = (document.getElementById('zimbra-webhook-url').value || '').trim();
+
+            if (!to) {
+                showToast('Pilih atau isi minimal satu alamat email tujuan.', 'warning');
+                return;
+            }
+            if (!webhookUrl) {
+                showToast('Isi URL Server / API Zimbra terlebih dahulu atau gunakan "Buka Email Zimbra".', 'warning');
+                return;
+            }
+
+            const btn = document.getElementById('btn-send-zimbra-api');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<span>Mengirim...</span>`;
+
+            try {
+                const payload = {
+                    to,
+                    cc,
+                    subject,
+                    body,
+                    filename: getGeneratedFilename(),
+                    report: appState
+                };
+
+                const response = await fetch(webhookUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                zimbraState.to = to;
+                zimbraState.cc = cc;
+                zimbraState.subject = subject;
+                zimbraState.body = body;
+                zimbraState.webhookUrl = webhookUrl;
+                saveZimbraConfig();
+
+                showToast(`Laporan berhasil dikirim ke ${to}.`, 'success');
+                closeZimbraModal();
+            } catch (err) {
+                showToast(`Gagal mengirim via API Zimbra (${err.message}).`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                lucide.createIcons();
+            }
+        }
+
+        // ====================================================================
+        // INISIALISASI & LOCALSTORAGE AUTO-SAVE
+        // ====================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            loadFromStorage();
+            loadZimbraConfig();
+            syncConfigInputs();
+            renderAll();
+            lucide.createIcons();
+        });
+
+        function getTodayDateString() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function setTodayDate() {
+            const today = getTodayDateString();
+            document.getElementById('input-date').value = today;
+            updateConfig('reportDate', today);
+            showToast('Tanggal laporan diatur ke hari ini.', 'info');
+        }
+
+        function parseDateParts(dateStr) {
+            if (!dateStr || !dateStr.includes('-')) {
+                return { dayNum: 5, dayPad: '05', monthTitle: 'November', monthUpper: 'NOVEMBER', year: '2026' };
+            }
+            const [year, monthStr, dayStr] = dateStr.split('-');
+            const monthIdx = Math.max(0, Math.min(11, parseInt(monthStr, 10) - 1));
+            const dayNum = parseInt(dayStr, 10) || 1;
+            return {
+                dayNum,
+                dayPad: String(dayNum).padStart(2, '0'),
+                monthTitle: BULAN_ID_TITLE[monthIdx],
+                monthUpper: BULAN_ID_UPPER[monthIdx],
+                year
+            };
+        }
+
+        function getFormattedDateTitle() {
+            const p = parseDateParts(appState.reportDate);
+            return `${p.dayNum} ${p.monthTitle} ${p.year}`;
+        }
+
+        function getGeneratedFilename() {
+            const p = parseDateParts(appState.reportDate);
+            const cleanArea = (appState.area || 'Mataram').trim().replace(/\s+/g, '_');
+            return `Laporan_Aktivitas_Harian_Teknis_${cleanArea}_${p.dayPad} ${p.monthUpper}.docx`;
+        }
+
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.rows)) {
+                        appState = {
+                            area: parsed.area ?? '',
+                            workMode: parsed.workMode ?? 'WFO',
+                            reportDate: parsed.reportDate ?? getTodayDateString(),
+                            numberingMode: 'sequential',
+                            openingText: parsed.openingText ?? DEFAULT_OPENING,
+                            closingText: parsed.closingText ?? DEFAULT_CLOSING,
+                            rows: parsed.rows
+                        };
+                    }
+                }
+            } catch (err) {
+                console.warn('Gagal memuat localStorage:', err);
+            }
+        }
+
+        function scheduleAutoSave() {
+            const indicator = document.getElementById('autosave-indicator');
+            if (indicator) {
+                indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 inline-block animate-pulse"></span> Menyimpan...`;
+            }
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(() => {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                    if (indicator) {
+                        indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span> Tersimpan otomatis`;
+                    }
+                } catch (e) {
+                    if (indicator) {
+                        indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 inline-block"></span> Memori penuh (foto terlalu besar)`;
+                    }
+                }
+            }, 350);
+        }
+
+        function syncConfigInputs() {
+            document.getElementById('input-area').value = appState.area || '';
+            document.getElementById('input-mode').value = appState.workMode || 'WFO';
+            document.getElementById('input-date').value = appState.reportDate || getTodayDateString();
+            updateFilenameBadge();
+        }
+
+        function updateFilenameBadge() {
+            const badge = document.getElementById('filename-badge');
+            if (badge) {
+                badge.textContent = getGeneratedFilename();
+            }
+        }
+
+        function updateConfig(key, value) {
+            appState[key] = value;
+            updateFilenameBadge();
+            renderLivePreview();
+            scheduleAutoSave();
+        }
+
+        function resetOpeningClosing() {
+            appState.openingText = DEFAULT_OPENING;
+            appState.closingText = DEFAULT_CLOSING;
+            document.getElementById('input-opening').value = DEFAULT_OPENING;
+            document.getElementById('input-closing').value = DEFAULT_CLOSING;
+            renderLivePreview();
+            scheduleAutoSave();
+            showToast('Paragraf pembuka & penutup dikembalikan ke default.', 'info');
+        }
+
+        // ====================================================================
+        // MANAJEMEN BARIS AKTIVITAS (OFFICE VS SITE LAPANGAN)
+        // ====================================================================
+        function quickAddOffice(activity, time, remarks) {
+            const validActivity = OFFICE_ACTIVITIES.includes(activity) ? activity : 'Absen';
+            appState.rows.push({
+                id: uid('row'),
+                type: 'office',
+                site: 'office',
+                activity: validActivity,
+                time: time || '',
+                startTime: '',
+                endTime: '',
+                status: 'done',
+                remarks: remarks || '',
+                maxPhotos: 6,
+                photos: []
+            });
+            renderAll();
+            scheduleAutoSave();
+            showToast(`Baris office "${validActivity}" ditambahkan.`, 'success');
+        }
+
+        function addFieldSiteRow() {
+            appState.rows.push({
+                id: uid('row'),
+                type: 'site',
+                site: '',
+                activity: 'Reguler Visit',
+                time: '',
+                startTime: '',
+                endTime: '',
+                status: 'Done',
+                remarks: '',
+                maxPhotos: 6,
+                photos: []
+            });
+            renderAll();
+            scheduleAutoSave();
+            showToast('Site lapangan baru ditambahkan. Silakan isi nama site & unggah foto.', 'success');
+        }
+
+        function formatFieldTimeRange(row) {
+            const start = (row.startTime || '').trim();
+            const end = (row.endTime || '').trim();
+            if (start && end) return `${start} - ${end}`;
+            if (start) return start;
+            if (end) return end;
+            return (row.time || '').trim();
+        }
+
+        function updateRowField(rowId, field, value) {
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+            row[field] = value;
+
+            // Jika tipe diubah antara 'office' dan 'site', sesuaikan default & render ulang
+            if (field === 'type') {
+                if (value === 'office') {
+                    if (!row.site) row.site = 'office';
+                    if (!OFFICE_ACTIVITIES.includes(row.activity)) {
+                        row.activity = 'Absen';
+                    }
+                }
+                renderAll();
+            } else {
+                if (field === 'startTime' || field === 'endTime') {
+                    row.time = formatFieldTimeRange(row);
+                }
+                // Sinkronkan judul kartu foto jika nama site berubah
+                if (field === 'site') {
+                    const cardTitle = document.getElementById(`photo-card-title-${rowId}`);
+                    if (cardTitle) {
+                        cardTitle.textContent = value.trim() || '(Nama Site Belum Diisi)';
+                    }
+                }
+                updateCounters();
+                renderLivePreview();
+            }
+            scheduleAutoSave();
+        }
+
+        function moveRow(index, direction) {
+            const targetIndex = index + direction;
+            if (targetIndex < 0 || targetIndex >= appState.rows.length) return;
+            const temp = appState.rows[index];
+            appState.rows[index] = appState.rows[targetIndex];
+            appState.rows[targetIndex] = temp;
+            renderAll();
+            scheduleAutoSave();
+        }
+
+        function deleteRow(rowId) {
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+            const label = row.site || row.activity || 'baris ini';
+            openConfirmModal(
+                'Hapus Baris Aktivitas?',
+                `Anda yakin ingin menghapus "${label}" beserta seluruh foto di dalamnya?`,
+                () => {
+                    appState.rows = appState.rows.filter(r => r.id !== rowId);
+                    renderAll();
+                    scheduleAutoSave();
+                    showToast('Baris aktivitas dihapus.', 'info');
+                }
+            );
+        }
+
+        // ====================================================================
+        // MANAJEMEN FOTO & KOMPRESI OTOMATIS (MAKSIMAL 6 / 8 FOTO PER SITE)
+        // ====================================================================
+        function toggleMaxPhotos(rowId) {
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+            row.maxPhotos = row.maxPhotos === 6 ? 8 : 6;
+            if (row.photos.length > row.maxPhotos) {
+                row.photos = row.photos.slice(0, row.maxPhotos);
+            }
+            renderPhotoCards();
+            renderLivePreview();
+            scheduleAutoSave();
+        }
+
+        function triggerSingleSlotUpload(rowId, slotIndex) {
+            const input = document.getElementById(`single-file-${rowId}-${slotIndex}`);
+            if (input) input.click();
+        }
+
+        function triggerMultiUpload(rowId) {
+            const input = document.getElementById(`multi-file-${rowId}`);
+            if (input) input.click();
+        }
+
+        async function handleSingleSlotFile(rowId, slotIndex, fileList) {
+            if (!fileList || fileList.length === 0) return;
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+
+            try {
+                const compressed = await compressImageFile(fileList[0], 960, 0.78);
+                if (slotIndex < row.photos.length) {
+                    row.photos[slotIndex].dataUrl = compressed.dataUrl;
+                    row.photos[slotIndex].width = compressed.width;
+                    row.photos[slotIndex].height = compressed.height;
+                } else {
+                    row.photos.push({
+                        id: uid('img'),
+                        dataUrl: compressed.dataUrl,
+                        width: compressed.width,
+                        height: compressed.height,
+                        caption: ''
+                    });
+                }
+                renderAll();
+                scheduleAutoSave();
+                showToast('Foto berhasil dimuat.', 'success');
+            } catch (err) {
+                showToast('Gagal memproses file gambar.', 'error');
+            }
+        }
+
+        async function handleMultiFiles(rowId, fileList) {
+            if (!fileList || fileList.length === 0) return;
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+
+            const remaining = row.maxPhotos - row.photos.length;
+            if (remaining <= 0) {
+                showToast(`Kapasitas maksimal ${row.maxPhotos} foto untuk site ini sudah penuh.`, 'warning');
+                return;
+            }
+
+            const filesToProcess = Array.from(fileList).slice(0, remaining);
+            let addedCount = 0;
+
+            for (const file of filesToProcess) {
+                try {
+                    const compressed = await compressImageFile(file, 960, 0.78);
+                    row.photos.push({
+                        id: uid('img'),
+                        dataUrl: compressed.dataUrl,
+                        width: compressed.width,
+                        height: compressed.height,
+                        caption: ''
+                    });
+                    addedCount++;
+                } catch (e) {
+                    console.error(e);
+                }
+            }
+
+            if (fileList.length > remaining) {
+                showToast(`${addedCount} foto ditambahkan (batas maksimal ${row.maxPhotos} foto tercapai).`, 'warning');
+            } else if (addedCount > 0) {
+                showToast(`${addedCount} foto berhasil ditambahkan.`, 'success');
+            }
+
+            renderAll();
+            scheduleAutoSave();
+        }
+
+        function compressImageFile(file, maxSide = 960, quality = 0.78) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxSide || h > maxSide) {
+                            if (w > h) {
+                                h = Math.round((h * maxSide) / w);
+                                w = maxSide;
+                            } else {
+                                w = Math.round((w * maxSide) / h);
+                                h = maxSide;
+                            }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        resolve({ dataUrl, width: w, height: h });
+                    };
+                    img.onerror = reject;
+                    img.src = e.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function updatePhotoCaption(rowId, photoIndex, value) {
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row || !row.photos[photoIndex]) return;
+            row.photos[photoIndex].caption = value;
+
+            const inputEl = document.getElementById(`caption-input-${rowId}-${photoIndex}`);
+            if (inputEl && inputEl.value !== value) {
+                inputEl.value = value;
+            }
+            renderLivePreview();
+            scheduleAutoSave();
+        }
+
+        function removePhoto(rowId, photoIndex) {
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+            row.photos.splice(photoIndex, 1);
+            renderAll();
+            scheduleAutoSave();
+            showToast('Foto dihapus.', 'info');
+        }
+
+        // ====================================================================
+        // RENDERING UI EDITOR & LIVE PREVIEW DOKUMEN
+        // ====================================================================
+        function renderAll() {
+            renderActivityRows();
+            renderPhotoCards();
+            updateCounters();
+            if (isPreviewOpen) {
+                renderLivePreview();
+            }
+            lucide.createIcons();
+        }
+
+        function updateCounters() {
+            const totalRows = appState.rows.length;
+            const fieldSites = appState.rows.filter(r => r.type === 'site');
+            const totalPhotos = fieldSites.reduce((acc, r) => acc + r.photos.length, 0);
+
+            document.getElementById('badge-total-rows').textContent = `${totalRows} Baris`;
+            document.getElementById('badge-field-sites').textContent = `${fieldSites.length} Site`;
+            document.getElementById('badge-total-photos').textContent = `${totalPhotos} Foto`;
+            document.getElementById('mobile-site-count').textContent = fieldSites.length;
+        }
+
+        function renderActivityRows() {
+            const container = document.getElementById('activity-rows-container');
+            if (appState.rows.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 px-4 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700/80 text-slate-500 dark:text-slate-400">
+                        <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Belum ada baris aktivitas.</p>
+                        <p class="text-xs mt-1">Gunakan tombol <strong>+ Absen</strong>, <strong>+ Doa Bersama</strong>, <strong>+ Daily report</strong>, atau <strong>+ Tambah Site</strong> di atas.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = appState.rows.map((row, idx) => {
+                const isSite = row.type === 'site';
+                const cardBorder = isSite
+                    ? 'border-orange-200/90 dark:border-orange-900/60 bg-orange-50/40 dark:bg-orange-950/15'
+                    : 'border-slate-200/90 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40';
+                const badgeClass = isSite
+                    ? 'bg-blip-orange text-white'
+                    : 'bg-slate-700 dark:bg-slate-600 text-white';
+
+                return `
+                    <div class="rounded-xl border ${cardBorder} p-3.5 shadow-2xs transition fade-in">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-200/80 dark:border-slate-700/70">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-extrabold px-2 py-0.5 rounded-lg ${badgeClass}">#${idx + 1}</span>
+                                <select onchange="updateRowField('${row.id}', 'type', this.value)"
+                                    class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                    <option value="office" ${!isSite ? 'selected' : ''}>Office (Tanpa Foto)</option>
+                                    <option value="site" ${isSite ? 'selected' : ''}>Site Lapangan (Dengan Foto)</option>
+                                </select>
+                                ${isSite ? `<span class="text-[11px] font-semibold text-blip-orange bg-orange-100/90 dark:bg-orange-950/70 px-2 py-0.5 rounded-md">${row.photos.length}/${row.maxPhotos} Foto</span>` : ''}
+                            </div>
+
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="moveRow(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Pindah ke Atas"
+                                    class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 disabled:opacity-30 cursor-pointer">
+                                    <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="moveRow(${idx}, 1)" ${idx === appState.rows.length - 1 ? 'disabled' : ''} title="Pindah ke Bawah"
+                                    class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 disabled:opacity-30 cursor-pointer">
+                                    <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="deleteRow('${row.id}')" title="Hapus Baris"
+                                    class="p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/60 cursor-pointer">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                            <!-- Site -->
+                            <div class="sm:col-span-3">
+                                <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Site / Pelanggan</label>
+                                <input type="text" list="site-suggestions" value="${escapeHtml(row.site)}"
+                                    placeholder="${isSite ? 'Nama pelanggan / site...' : 'office'}"
+                                    oninput="updateRowField('${row.id}', 'site', this.value)"
+                                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                            </div>
+
+                            <!-- Kegiatan (Dropdown 3 Pilihan untuk Office, Input untuk Lapangan) -->
+                            <div class="sm:col-span-3">
+                                <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Kegiatan</label>
+                                ${!isSite ? `
+                                    <select onchange="updateRowField('${row.id}', 'activity', this.value)"
+                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                        ${OFFICE_ACTIVITIES.map(opt => `
+                                            <option value="${escapeHtml(opt)}" ${row.activity === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>
+                                        `).join('')}
+                                    </select>
+                                ` : `
+                                    <input type="text" list="activity-suggestions" value="${escapeHtml(row.activity)}"
+                                        placeholder="Reguler Visit"
+                                        oninput="updateRowField('${row.id}', 'activity', this.value)"
+                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                `}
+                            </div>
+
+                            <!-- Waktu (Jam Mulai & Jam Selesai untuk Lapangan, Waktu untuk Office) -->
+                            ${isSite ? `
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Jam Mulai</label>
+                                    <input type="text" value="${escapeHtml(row.startTime || '')}" placeholder="09.00"
+                                        oninput="updateRowField('${row.id}', 'startTime', this.value)"
+                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Jam Selesai</label>
+                                    <input type="text" value="${escapeHtml(row.endTime || '')}" placeholder="10.15"
+                                        oninput="updateRowField('${row.id}', 'endTime', this.value)"
+                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Status</label>
+                                    <input type="text" value="${escapeHtml(row.status)}" placeholder="Done"
+                                        oninput="updateRowField('${row.id}', 'status', this.value)"
+                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                </div>
+                            ` : `
+                                <div class="sm:col-span-3">
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Waktu</label>
+                                    <input type="text" value="${escapeHtml(row.time)}" placeholder="8.22"
+                                        oninput="updateRowField('${row.id}', 'time', this.value)"
+                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                </div>
+                                <div class="sm:col-span-3">
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Status</label>
+                                    <input type="text" value="${escapeHtml(row.status)}" placeholder="done"
+                                        oninput="updateRowField('${row.id}', 'status', this.value)"
+                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                </div>
+                            `}
+
+                            <!-- Keterangan -->
+                            <div class="sm:col-span-12">
+                                <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Keterangan (Opsional)</label>
+                                <input type="text" value="${escapeHtml(row.remarks)}" placeholder="Kosongkan jika tidak perlu di tabel utama..."
+                                    oninput="updateRowField('${row.id}', 'remarks', this.value)"
+                                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderPhotoCards() {
+            const container = document.getElementById('photo-cards-container');
+            const siteRows = appState.rows.filter(r => r.type === 'site');
+
+            if (siteRows.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700/80 p-8 text-center text-slate-500 dark:text-slate-400">
+                        <i data-lucide="camera" class="w-8 h-8 mx-auto text-slate-400 dark:text-slate-500 mb-2"></i>
+                        <p class="text-sm font-bold text-slate-700 dark:text-slate-200">Belum Ada Site Lapangan</p>
+                        <p class="text-xs mt-1">Tambahkan baris bertipe <strong>Site Lapangan</strong> pada Panel 2 untuk mengunggah dokumentasi foto.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = siteRows.map((row, siteIdx) => {
+                const displaySiteName = row.site.trim() || '(Nama Site Belum Diisi)';
+                const slotsHtml = [];
+
+                for (let i = 0; i < row.maxPhotos; i++) {
+                    const photo = row.photos[i];
+                    if (photo) {
+                        const chipsHtml = CAPTION_PRESETS.map(preset => `
+                            <button type="button" onclick="updatePhotoCaption('${row.id}', ${i}, '${escapeHtml(preset)}')"
+                                class="px-1.5 py-0.5 rounded text-[10px] font-medium border transition cursor-pointer ${photo.caption === preset ? 'bg-blip-orange text-white border-blip-orange' : 'bg-slate-50 dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
+                                ${escapeHtml(preset)}
+                            </button>
+                        `).join('');
+
+                        slotsHtml.push(`
+                            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/60 p-2 flex flex-col gap-2">
+                                <div class="relative aspect-[3/4] max-h-56 w-full bg-slate-950 rounded-lg overflow-hidden flex items-center justify-center">
+                                    <img src="${photo.dataUrl}" alt="Foto ${i + 1}" class="w-full h-full object-contain">
+                                    <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-950/75 text-white text-[10px] font-bold">
+                                        #${i + 1}
+                                    </span>
+                                    <div class="absolute top-1.5 right-1.5 flex gap-1">
+                                        <button type="button" onclick="triggerSingleSlotUpload('${row.id}', ${i})" title="Ganti Foto"
+                                            class="p-1.5 rounded-md bg-slate-900/80 hover:bg-blip-orange text-white transition cursor-pointer">
+                                            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                                        </button>
+                                        <button type="button" onclick="removePhoto('${row.id}', ${i})" title="Hapus Foto"
+                                            class="p-1.5 rounded-md bg-rose-600/85 hover:bg-rose-700 text-white transition cursor-pointer">
+                                            <i data-lucide="trash-2" class="w-3 h-3"></i>
+                                        </button>
+                                    </div>
+                                    <input type="file" id="single-file-${row.id}-${i}" accept="image/*" class="hidden"
+                                        onchange="handleSingleSlotFile('${row.id}', ${i}, this.files)">
+                                </div>
+
+                                <div>
+                                    <input type="text" id="caption-input-${row.id}-${i}" value="${escapeHtml(photo.caption)}"
+                                        placeholder="Keterangan foto..."
+                                        oninput="updatePhotoCaption('${row.id}', ${i}, this.value)"
+                                        class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                    <div class="flex flex-wrap gap-1 mt-1.5">
+                                        ${chipsHtml}
+                                    </div>
+                                </div>
+                            </div>
+                        `);
+                    } else {
+                        slotsHtml.push(`
+                            <div onclick="triggerSingleSlotUpload('${row.id}', ${i})"
+                                class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-blip-orange bg-slate-50/70 dark:bg-slate-800/40 hover:bg-orange-50/30 dark:hover:bg-orange-950/20 p-3 flex flex-col items-center justify-center text-center min-h-[160px] transition cursor-pointer group">
+                                <i data-lucide="image-plus" class="w-5 h-5 text-slate-400 dark:text-slate-500 group-hover:text-blip-orange mb-1 transition"></i>
+                                <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 group-hover:text-blip-orange">Foto #${i + 1}</span>
+                                <span class="text-[10px] text-slate-400 dark:text-slate-500">Ketuk untuk pilih</span>
+                                <input type="file" id="single-file-${row.id}-${i}" accept="image/*" class="hidden"
+                                    onchange="handleSingleSlotFile('${row.id}', ${i}, this.files)">
+                            </div>
+                        `);
+                    }
+                }
+
+                return `
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-xs fade-in">
+                        <div class="bg-slate-50/80 dark:bg-slate-800/50 px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="px-2 py-0.5 rounded-md bg-blip-orange text-white text-[11px] font-bold shrink-0">
+                                    Site ${siteIdx + 1}
+                                </span>
+                                <h3 id="photo-card-title-${row.id}" class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+                                    ${escapeHtml(displaySiteName)}
+                                </h3>
+                                <span class="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">(${row.photos.length}/${row.maxPhotos})</span>
+                            </div>
+
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="toggleMaxPhotos('${row.id}')"
+                                    class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-medium transition cursor-pointer">
+                                    ${row.maxPhotos === 6 ? '+8 Slot' : '6 Slot'}
+                                </button>
+                                <button type="button" onclick="triggerMultiUpload('${row.id}')"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-blip-orange hover:bg-blip-orange dark:hover:bg-blip-orangeHover text-white text-[11px] font-semibold transition cursor-pointer">
+                                    <i data-lucide="upload" class="w-3 h-3"></i>
+                                    <span>Upload Foto</span>
+                                </button>
+                                <input type="file" id="multi-file-${row.id}" accept="image/*" multiple class="hidden"
+                                    onchange="handleMultiFiles('${row.id}', this.files)">
+                            </div>
+                        </div>
+
+                        <div class="p-3 sm:p-4 grid grid-cols-2 gap-3">
+                            ${slotsHtml.join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderLivePreview() {
+            const container = document.getElementById('word-document-preview');
+            if (!container) return;
+
+            const formattedDate = getFormattedDateTitle();
+            const rawOpening = (appState.openingText || DEFAULT_OPENING)
+                .replace(/\{MODE\}/g, appState.workMode || 'WFO')
+                .replace(/\{TANGGAL\}/g, formattedDate);
+
+            const openingHtml = rawOpening
+                .split('\n')
+                .map(line => `<p style="margin: 0 0 6px 0; font-size: 11pt; line-height: 1.4;">${escapeHtml(line)}</p>`)
+                .join('');
+
+            const closingHtml = (appState.closingText || DEFAULT_CLOSING)
+                .split('\n')
+                .map(line => `<p style="margin: 12px 0 0 0; font-size: 11pt; line-height: 1.4;">${escapeHtml(line)}</p>`)
+                .join('');
+
+            // Render Baris Tabel Utama
+            const tableRowsHtml = appState.rows.map((row, idx) => {
+                const noText = String(idx + 1);
+                const waktuText = row.type === 'site' ? formatFieldTimeRange(row) : (row.time || '');
+
+                return `
+                    <tr>
+                        <td style="text-align: center; width: 36px;">${escapeHtml(noText)}</td>
+                        <td contenteditable="true" class="preview-editable" onblur="handlePreviewCellEdit('${row.id}', 'site', this.innerText)">${escapeHtml(row.site)}</td>
+                        <td contenteditable="true" class="preview-editable" style="text-align: center;" onblur="handlePreviewCellEdit('${row.id}', 'activity', this.innerText)">${escapeHtml(row.activity)}</td>
+                        <td contenteditable="true" class="preview-editable" style="text-align: center;" onblur="handlePreviewCellEdit('${row.id}', 'time', this.innerText)">${escapeHtml(waktuText)}</td>
+                        <td contenteditable="true" class="preview-editable" style="text-align: center;" onblur="handlePreviewCellEdit('${row.id}', 'status', this.innerText)">${escapeHtml(row.status)}</td>
+                        <td contenteditable="true" class="preview-editable" onblur="handlePreviewCellEdit('${row.id}', 'remarks', this.innerText)">${escapeHtml(row.remarks)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Render Blok Foto per Site Lapangan
+            const siteRows = appState.rows.filter(r => r.type === 'site');
+            const photoBlocksHtml = siteRows.map(row => {
+                const siteHeading = escapeHtml(row.site.trim() || 'Nama Site');
+                if (row.photos.length === 0) {
+                    return `
+                        <div class="site-photo-block" style="margin-top: 14px;">
+                            <div style="font-weight: 700; font-size: 11pt; margin-bottom: 4px;">${siteHeading}</div>
+                            <table class="word-photo-table">
+                                <tr>
+                                    <td style="height: 90px; color: #94A3B8; font-size: 9.5pt;">(Belum ada foto diunggah)</td>
+                                    <td style="height: 90px; color: #94A3B8; font-size: 9.5pt;"></td>
+                                </tr>
+                                <tr class="caption-row">
+                                    <td>&nbsp;</td>
+                                    <td>&nbsp;</td>
+                                </tr>
+                            </table>
+                        </div>
+                    `;
+                }
+
+                let pairRowsHtml = '';
+                for (let i = 0; i < row.photos.length; i += 2) {
+                    const left = row.photos[i];
+                    const right = row.photos[i + 1];
+
+                    pairRowsHtml += `
+                        <tr>
+                            <td>
+                                <img src="${left.dataUrl}" alt="${escapeHtml(left.caption)}" style="max-height: 220px; width: auto; max-width: 100%; display: block; margin: 0 auto;">
+                            </td>
+                            <td>
+                                ${right ? `<img src="${right.dataUrl}" alt="${escapeHtml(right.caption)}" style="max-height: 220px; width: auto; max-width: 100%; display: block; margin: 0 auto;">` : ''}
+                            </td>
+                        </tr>
+                        <tr class="caption-row">
+                            <td contenteditable="true" class="preview-editable" onblur="handlePreviewPhotoCaptionEdit('${row.id}', ${i}, this.innerText)">${escapeHtml(left.caption)}</td>
+                            <td ${right ? `contenteditable="true" class="preview-editable" onblur="handlePreviewPhotoCaptionEdit('${row.id}', ${i + 1}, this.innerText)"` : ''}>${right ? escapeHtml(right.caption) : ''}</td>
+                        </tr>
+                    `;
+                }
+
+                return `
+                    <div class="site-photo-block" style="margin-top: 14px;">
+                        <div style="font-weight: 700; font-size: 11pt; margin-bottom: 4px;">${siteHeading}</div>
+                        <table class="word-photo-table">
+                            ${pairRowsHtml}
+                        </table>
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <div>
+                    ${openingHtml}
+                    <table class="word-table" style="margin-top: 8px; margin-bottom: 10px;">
+                        <thead>
+                            <tr>
+                                <th style="width: 36px;">No</th>
+                                <th>Site</th>
+                                <th>Kegiatan</th>
+                                <th>Waktu</th>
+                                <th>Status</th>
+                                <th>Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${tableRowsHtml || '<tr><td colspan="6" style="text-align:center; color:#64748B;">Belum ada data aktivitas</td></tr>'}
+                        </tbody>
+                    </table>
+                    ${photoBlocksHtml}
+                    ${closingHtml}
+                </div>
+            `;
+        }
+
+        // ====================================================================
+        // EDIT LANGSUNG DARI LIVE PREVIEW -> SINKRON KE STATE & FORM
+        // ====================================================================
+        function handlePreviewCellEdit(rowId, field, rawText) {
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+            const cleanValue = (rawText || '').replace(/\u00A0/g, ' ').trim();
+
+            if (field === 'time' && row.type === 'site') {
+                row.time = cleanValue;
+                if (cleanValue.includes('-')) {
+                    const parts = cleanValue.split('-').map(p => p.trim());
+                    row.startTime = parts[0] || '';
+                    row.endTime = parts[1] || '';
+                } else {
+                    row.startTime = cleanValue;
+                    row.endTime = '';
+                }
+            } else if (field === 'activity' && row.type === 'office') {
+                if (OFFICE_ACTIVITIES.includes(cleanValue)) {
+                    row.activity = cleanValue;
+                } else {
+                    renderLivePreview();
+                    showToast('Kegiatan Office hanya mendukung: Absen, Doa Bersama, atau Daily report.', 'warning');
+                    return;
+                }
+            } else {
+                row[field] = cleanValue;
+            }
+
+            renderActivityRows();
+            if (field === 'site') {
+                renderPhotoCards();
+            }
+            updateCounters();
+            scheduleAutoSave();
+            lucide.createIcons();
+        }
+
+        function handlePreviewPhotoCaptionEdit(rowId, photoIndex, rawText) {
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row || !row.photos[photoIndex]) return;
+            const cleanCaption = (rawText || '').replace(/\u00A0/g, ' ').trim();
+            row.photos[photoIndex].caption = cleanCaption;
+
+            const inputEl = document.getElementById(`caption-input-${rowId}-${photoIndex}`);
+            if (inputEl) {
+                inputEl.value = cleanCaption;
+            }
+            scheduleAutoSave();
+        }
+
+        // ====================================================================
+        // AKSI DATA (MUAT CONTOH, RESET KOSONG, PRINT PDF)
+        // ====================================================================
+        function confirmLoadSampleData() {
+            openConfirmModal(
+                'Muat Data Contoh?',
+                'Data yang sedang diisi akan digantikan dengan contoh laporan Mataram (5 November 2026). Lanjutkan?',
+                () => {
+                    appState = createSampleState();
+                    syncConfigInputs();
+                    renderAll();
+                    scheduleAutoSave();
+                    showToast('Contoh laporan berhasil dimuat.', 'success');
+                }
+            );
+        }
+
+        function confirmResetEmpty() {
+            openConfirmModal(
+                'Reset Semua Input?',
+                'Seluruh baris aktivitas dan foto yang sudah diunggah akan dihapus. Lanjutkan?',
+                () => {
+                    appState = createEmptyState();
+                    syncConfigInputs();
+                    renderAll();
+                    scheduleAutoSave();
+                    showToast('Semua data telah dikosongkan.', 'info');
+                }
+            );
+        }
+
+        function printDocument() {
+            if (!isPreviewOpen) {
+                toggleLivePreview(true);
+            } else {
+                renderLivePreview();
+            }
+            setTimeout(() => {
+                window.print();
+            }, 150);
+        }
+
+        // ====================================================================
+        // GENERATOR & EXPORT FILE MICROSOFT WORD (.DOCX ASLI)
+        // ====================================================================
+        function dataUrlToUint8Array(dataUrl) {
+            const base64 = dataUrl.split(',')[1];
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes;
+        }
+
+        async function generateAndDownloadDocx() {
+            if (typeof window.docx === 'undefined') {
+                showToast('Library pembuat .DOCX masih dimuat, silakan coba beberapa detik lagi.', 'warning');
+                return;
+            }
+
+            const btnDesktop = document.getElementById('btn-download-docx');
+            const btnMobile = document.getElementById('btn-download-docx-mobile');
+            const origDesktop = btnDesktop ? btnDesktop.innerHTML : '';
+            const origMobile = btnMobile ? btnMobile.innerHTML : '';
+
+            if (btnDesktop) {
+                btnDesktop.disabled = true;
+                btnDesktop.innerHTML = `<span>Membuat .DOCX...</span>`;
+            }
+            if (btnMobile) {
+                btnMobile.disabled = true;
+                btnMobile.innerHTML = `<span>...</span>`;
+            }
+
+            try {
+                const {
+                    Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
+                    WidthType, AlignmentType, BorderStyle, VerticalAlign, ImageRun, ShadingType
+                } = window.docx;
+
+                const borderSolid = {
+                    style: BorderStyle.SINGLE,
+                    size: 6,
+                    color: '000000'
+                };
+                const cellBorders = {
+                    top: borderSolid,
+                    bottom: borderSolid,
+                    left: borderSolid,
+                    right: borderSolid
+                };
+
+                const formattedDate = getFormattedDateTitle();
+                const rawOpening = (appState.openingText || DEFAULT_OPENING)
+                    .replace(/\{MODE\}/g, appState.workMode || 'WFO')
+                    .replace(/\{TANGGAL\}/g, formattedDate);
+
+                const docChildren = [];
+
+                // 1. Paragraf Pembuka
+                rawOpening.split('\n').forEach(line => {
+                    docChildren.push(new Paragraph({
+                        spacing: { after: 100 },
+                        children: [
+                            new TextRun({
+                                text: line,
+                                font: 'Calibri',
+                                size: 22 // 11pt
+                            })
+                        ]
+                    }));
+                });
+
+                // 2. Tabel Resume Utama (6 Kolom)
+                const headerLabels = ['No', 'Site', 'Kegiatan', 'Waktu', 'Status', 'Keterangan'];
+                const colWidths = [550, 2300, 2000, 1450, 1050, 2150]; // Total ~9500 dxa
+
+                const headerRow = new TableRow({
+                    tableHeader: true,
+                    children: headerLabels.map((title, idx) => new TableCell({
+                        width: { size: colWidths[idx], type: WidthType.DXA },
+                        borders: cellBorders,
+                        verticalAlign: VerticalAlign.CENTER,
+                        shading: { fill: 'F1F5F9', type: ShadingType.CLEAR },
+                        children: [
+                            new Paragraph({
+                                alignment: AlignmentType.CENTER,
+                                spacing: { before: 40, after: 40 },
+                                children: [
+                                    new TextRun({
+                                        text: title,
+                                        bold: true,
+                                        font: 'Calibri',
+                                        size: 22
+                                    })
+                                ]
+                            })
+                        ]
+                    }))
+                });
+
+                const bodyRows = (appState.rows.length > 0 ? appState.rows : [{
+                    type: 'office', site: '-', activity: '-', time: '-', status: '-', remarks: '-'
+                }]).map((row, idx) => {
+                    const waktuText = row.type === 'site' ? formatFieldTimeRange(row) : (row.time || '');
+                    const values = [
+                        String(idx + 1),
+                        row.site || '',
+                        row.activity || '',
+                        waktuText,
+                        row.status || '',
+                        row.remarks || ''
+                    ];
+                    const alignments = [
+                        AlignmentType.CENTER,
+                        AlignmentType.LEFT,
+                        AlignmentType.CENTER,
+                        AlignmentType.CENTER,
+                        AlignmentType.CENTER,
+                        AlignmentType.LEFT
+                    ];
+
+                    return new TableRow({
+                        children: values.map((val, cIdx) => new TableCell({
+                            width: { size: colWidths[cIdx], type: WidthType.DXA },
+                            borders: cellBorders,
+                            verticalAlign: VerticalAlign.CENTER,
+                            children: [
+                                new Paragraph({
+                                    alignment: alignments[cIdx],
+                                    spacing: { before: 40, after: 40 },
+                                    children: [
+                                        new TextRun({
+                                            text: val,
+                                            font: 'Calibri',
+                                            size: 22
+                                        })
+                                    ]
+                                })
+                            ]
+                        }))
+                    });
+                });
+
+                docChildren.push(new Table({
+                    width: { size: 100, type: WidthType.PERCENTAGE },
+                    rows: [headerRow, ...bodyRows]
+                }));
+
+                // 3. Lampiran Foto per Site Lapangan (Tabel 2 Kolom Berpasangan)
+                const siteRows = appState.rows.filter(r => r.type === 'site');
+                for (const siteRow of siteRows) {
+                    const siteTitle = (siteRow.site || 'Nama Site').trim();
+
+                    docChildren.push(new Paragraph({
+                        spacing: { before: 220, after: 80 },
+                        keepNext: true,
+                        children: [
+                            new TextRun({
+                                text: siteTitle,
+                                bold: true,
+                                font: 'Calibri',
+                                size: 22
+                            })
+                        ]
+                    }));
+
+                    const photoTableRows = [];
+                    if (siteRow.photos.length === 0) {
+                        photoTableRows.push(new TableRow({
+                            children: [0, 1].map(() => new TableCell({
+                                width: { size: 4750, type: WidthType.DXA },
+                                borders: cellBorders,
+                                verticalAlign: VerticalAlign.CENTER,
+                                children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: ' ', size: 20 })] })]
+                            }))
+                        }));
+                    } else {
+                        for (let i = 0; i < siteRow.photos.length; i += 2) {
+                            const pair = [siteRow.photos[i], siteRow.photos[i + 1] || null];
+
+                            // Baris Gambar
+                            const imgCells = pair.map(photo => {
+                                if (!photo || !photo.dataUrl) {
+                                    return new TableCell({
+                                        width: { size: 4750, type: WidthType.DXA },
+                                        borders: cellBorders,
+                                        verticalAlign: VerticalAlign.CENTER,
+                                        children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [] })]
+                                    });
+                                }
+
+                                const maxW = 240;
+                                const maxH = 310;
+                                let targetW = photo.width || 240;
+                                let targetH = photo.height || 310;
+                                const ratio = Math.min(maxW / targetW, maxH / targetH);
+                                targetW = Math.round(targetW * ratio);
+                                targetH = Math.round(targetH * ratio);
+
+                                return new TableCell({
+                                    width: { size: 4750, type: WidthType.DXA },
+                                    borders: cellBorders,
+                                    verticalAlign: VerticalAlign.CENTER,
+                                    children: [
+                                        new Paragraph({
+                                            alignment: AlignmentType.CENTER,
+                                            spacing: { before: 60, after: 60 },
+                                            children: [
+                                                new ImageRun({
+                                                    data: dataUrlToUint8Array(photo.dataUrl),
+                                                    transformation: {
+                                                        width: targetW,
+                                                        height: targetH
+                                                    }
+                                                })
+                                            ]
+                                        })
+                                    ]
+                                });
+                            });
+
+                            // Baris Caption di Bawah Foto
+                            const captionCells = pair.map(photo => new TableCell({
+                                width: { size: 4750, type: WidthType.DXA },
+                                borders: cellBorders,
+                                verticalAlign: VerticalAlign.CENTER,
+                                children: [
+                                    new Paragraph({
+                                        alignment: AlignmentType.CENTER,
+                                        spacing: { before: 40, after: 40 },
+                                        children: [
+                                            new TextRun({
+                                                text: photo ? (photo.caption || '') : '',
+                                                font: 'Calibri',
+                                                size: 21 // 10.5pt
+                                            })
+                                        ]
+                                    })
+                                ]
+                            }));
+
+                            photoTableRows.push(new TableRow({ children: imgCells }));
+                            photoTableRows.push(new TableRow({ children: captionCells }));
+                        }
+                    }
+
+                    docChildren.push(new Table({
+                        width: { size: 100, type: WidthType.PERCENTAGE },
+                        rows: photoTableRows
+                    }));
+                }
+
+                // 4. Paragraf Penutup
+                (appState.closingText || DEFAULT_CLOSING).split('\n').forEach((line, idx) => {
+                    docChildren.push(new Paragraph({
+                        spacing: { before: idx === 0 ? 220 : 60, after: 60 },
+                        children: [
+                            new TextRun({
+                                text: line,
+                                font: 'Calibri',
+                                size: 22
+                            })
+                        ]
+                    }));
+                });
+
+                const doc = new Document({
+                    sections: [{
+                        properties: {
+                            page: {
+                                margin: {
+                                    top: 850,
+                                    right: 850,
+                                    bottom: 850,
+                                    left: 850
+                                }
+                            }
+                        },
+                        children: docChildren
+                    }]
+                });
+
+                const blob = await Packer.toBlob(doc);
+                const filename = getGeneratedFilename();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                showToast(`File "${filename}" berhasil diunduh.`, 'success');
+            } catch (err) {
+                console.error('Export DOCX error:', err);
+                showToast(`Gagal mengekspor .DOCX: ${err.message}`, 'error');
+            } finally {
+                if (btnDesktop) {
+                    btnDesktop.disabled = false;
+                    btnDesktop.innerHTML = origDesktop;
+                }
+                if (btnMobile) {
+                    btnMobile.disabled = false;
+                    btnMobile.innerHTML = origMobile;
+                }
+                lucide.createIcons();
+            }
+        }
+
+        // ====================================================================
+        // TOGGLE LIVE PREVIEW & MOBILE VIEW SWITCHER
+        // ====================================================================
+        function applyLayoutPreviewState() {
+            const mainLayout = document.getElementById('main-layout');
+            const editorCol = document.getElementById('editor-column');
+            const previewCol = document.getElementById('preview-column');
+            const toggleBtn = document.getElementById('btn-toggle-preview');
+            const toggleLabel = document.getElementById('label-toggle-preview');
+
+            if (isPreviewOpen) {
+                mainLayout.classList.remove('grid-cols-1');
+                mainLayout.classList.add('lg:grid-cols-12');
+                editorCol.classList.add('lg:col-span-7');
+                previewCol.classList.remove('hidden');
+                previewCol.classList.add('block', 'lg:col-span-5', 'lg:sticky');
+                if (toggleBtn) {
+                    toggleBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blip-orange text-white border border-blip-orange text-xs font-semibold transition cursor-pointer';
+                }
+                if (toggleLabel) toggleLabel.textContent = 'Tutup Preview';
+                renderLivePreview();
+            } else {
+                mainLayout.classList.remove('lg:grid-cols-12');
+                mainLayout.classList.add('grid-cols-1');
+                editorCol.classList.remove('lg:col-span-7');
+                previewCol.classList.add('hidden');
+                previewCol.classList.remove('block', 'lg:col-span-5', 'lg:sticky');
+                if (toggleBtn) {
+                    toggleBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition cursor-pointer';
+                }
+                if (toggleLabel) toggleLabel.textContent = 'Live Preview';
+            }
+        }
+
+        function toggleLivePreview(forceState) {
+            isPreviewOpen = typeof forceState === 'boolean' ? forceState : !isPreviewOpen;
+            if (!isPreviewOpen && mobileTab === 'preview') {
+                setMobileTab('editor');
+                return;
+            }
+            applyLayoutPreviewState();
+        }
+
+        function setMobileTab(tab) {
+            mobileTab = tab;
+            const editorCol = document.getElementById('editor-column');
+            const previewCol = document.getElementById('preview-column');
+            const mainLayout = document.getElementById('main-layout');
+            const btnEditor = document.getElementById('mobile-tab-editor');
+            const btnPreview = document.getElementById('mobile-tab-preview');
+
+            if (tab === 'editor') {
+                isPreviewOpen = false;
+                applyLayoutPreviewState();
+                editorCol.classList.remove('hidden');
+                previewCol.classList.add('hidden');
+                previewCol.classList.remove('block');
+                btnEditor.className = 'py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-blip-orange text-white transition cursor-pointer';
+                btnPreview.className = 'py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-slate-800 text-slate-300 transition cursor-pointer';
+            } else {
+                isPreviewOpen = true;
+                mainLayout.classList.remove('grid-cols-1');
+                mainLayout.classList.add('lg:grid-cols-12');
+                editorCol.classList.add('lg:col-span-7');
+                previewCol.classList.remove('hidden');
+                previewCol.classList.add('block', 'lg:col-span-5', 'lg:sticky');
+                renderLivePreview();
+                editorCol.classList.add('hidden');
+                btnPreview.className = 'py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-blip-orange text-white transition cursor-pointer';
+                btnEditor.className = 'py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-slate-800 text-slate-300 transition cursor-pointer';
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        // ====================================================================
+        // UI HELPERS: MODAL, TOAST & ESCAPE HTML
+        // ====================================================================
+        function openConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+
+            const cancelBtn = document.getElementById('modal-cancel-btn');
+            const confirmBtn = document.getElementById('modal-confirm-btn');
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const close = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                cancelBtn.onclick = null;
+                confirmBtn.onclick = null;
+            };
+
+            cancelBtn.onclick = close;
+            confirmBtn.onclick = () => {
+                close();
+                if (typeof onConfirm === 'function') onConfirm();
+            };
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const borderColors = {
+                success: 'border-emerald-500',
+                warning: 'border-amber-500',
+                error: 'border-rose-500',
+                info: 'border-blip-orange'
+            };
+
+            const icons = {
+                success: 'check-circle-2',
+                warning: 'alert-circle',
+                error: 'x-circle',
+                info: 'info'
+            };
+
+            const iconColors = {
+                success: 'text-emerald-400',
+                warning: 'text-amber-400',
+                error: 'text-rose-400',
+                info: 'text-blip-orange'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-900 text-white border-l-4 ${borderColors[type] || borderColors.info} shadow-xl text-xs font-medium fade-in`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0 ${iconColors[type] || 'text-blip-orange'}"></i>
+                <span class="flex-1">${escapeHtml(message)}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                toast.style.transition = 'all 0.2s ease';
+                setTimeout(() => toast.remove(), 220);
+            }, 3200);
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
