@@ -394,6 +394,7 @@
                         <h2 class="text-xs font-extrabold text-slate-800 dark:text-slate-100 uppercase tracking-wider">Aktivitas Harian</h2>
                         <span id="badge-total-rows" class="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold">0 Baris</span>
                         <span id="badge-field-sites" class="px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/70 text-blip-orange text-[11px] font-bold">0 Site</span>
+                        <span id="badge-total-photos" class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold">0 Foto</span>
                     </div>
                 </div>
 
@@ -416,12 +417,6 @@
                             <span>+ Daily report</span>
                         </button>
                     </div>
-
-                    <button type="button" onclick="addFieldSiteRow()"
-                        class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blip-orange hover:bg-blip-orangeHover text-white text-xs font-bold shadow-xs transition cursor-pointer">
-                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                        <span>Tambah Site</span>
-                    </button>
                 </div>
 
                 <!-- Datalist Saran Nama Site & Kegiatan -->
@@ -453,25 +448,14 @@
                 <div id="activity-rows-container" class="p-4 space-y-3">
                     <!-- Di-render secara dinamis -->
                 </div>
-            </section>
 
-            <!-- PANEL 3: DOKUMENTASI FOTO PER SITE (OTOMATIS SINKRON) -->
-            <section class="space-y-3">
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-2 shadow-xs">
-                    <div class="flex items-center gap-2">
-                        <span class="w-6 h-6 rounded-lg bg-blip-orange text-white text-xs font-extrabold flex items-center justify-center">3</span>
-                        <div>
-                            <h2 class="text-xs font-extrabold text-slate-800 dark:text-slate-100 uppercase tracking-wider">Foto per Site</h2>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Sinkron otomatis dengan baris <strong>Site Lapangan</strong> (grid 2 kolom).</p>
-                        </div>
-                    </div>
-                    <span id="badge-total-photos" class="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold">
-                        0 Foto
-                    </span>
-                </div>
-
-                <div id="photo-cards-container" class="space-y-4">
-                    <!-- Kartu Foto per Site Lapangan di-render otomatis di sini -->
+                <!-- Tombol Tambah Site di Bagian Aktivitas Harian -->
+                <div class="px-4 py-3 bg-slate-50/60 dark:bg-slate-800/30 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                    <button type="button" onclick="addFieldSiteRow()"
+                        class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-blip-orange hover:bg-blip-orangeHover text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span>Tambah Site</span>
+                    </button>
                 </div>
             </section>
 
@@ -880,12 +864,33 @@
         }
 
         function formatFieldTimeRange(row) {
-            const start = (row.startTime || '').trim();
-            const end = (row.endTime || '').trim();
+            const start = formatTimeForReport(row.startTime || '');
+            const end = formatTimeForReport(row.endTime || '');
             if (start && end) return `${start} - ${end}`;
             if (start) return start;
             if (end) return end;
-            return (row.time || '').trim();
+            return formatTimeForReport(row.time || '');
+        }
+
+        function formatTimeForReport(val) {
+            const clean = (val || '').trim();
+            if (!clean) return '';
+            // Konversi format input type="time" (HH:MM) menjadi format laporan (HH.MM)
+            if (/^\d{2}:\d{2}$/.test(clean)) {
+                return clean.replace(':', '.');
+            }
+            return clean;
+        }
+
+        function toTimeInputValue(val) {
+            const clean = (val || '').trim();
+            if (!clean) return '';
+            if (/^\d{2}:\d{2}$/.test(clean)) return clean;
+            const match = clean.match(/^(\d{1,2})[.:](\d{2})$/);
+            if (match) {
+                return `${match[1].padStart(2, '0')}:${match[2]}`;
+            }
+            return '';
         }
 
         function updateRowField(rowId, field, value) {
@@ -955,85 +960,6 @@
             if (row.photos.length > row.maxPhotos) {
                 row.photos = row.photos.slice(0, row.maxPhotos);
             }
-            renderPhotoCards();
-            renderLivePreview();
-            scheduleAutoSave();
-        }
-
-        function triggerSingleSlotUpload(rowId, slotIndex) {
-            const input = document.getElementById(`single-file-${rowId}-${slotIndex}`);
-            if (input) input.click();
-        }
-
-        function triggerMultiUpload(rowId) {
-            const input = document.getElementById(`multi-file-${rowId}`);
-            if (input) input.click();
-        }
-
-        async function handleSingleSlotFile(rowId, slotIndex, fileList) {
-            if (!fileList || fileList.length === 0) return;
-            const row = appState.rows.find(r => r.id === rowId);
-            if (!row) return;
-
-            try {
-                const compressed = await compressImageFile(fileList[0], 960, 0.78);
-                if (slotIndex < row.photos.length) {
-                    row.photos[slotIndex].dataUrl = compressed.dataUrl;
-                    row.photos[slotIndex].width = compressed.width;
-                    row.photos[slotIndex].height = compressed.height;
-                } else {
-                    row.photos.push({
-                        id: uid('img'),
-                        dataUrl: compressed.dataUrl,
-                        width: compressed.width,
-                        height: compressed.height,
-                        caption: ''
-                    });
-                }
-                renderAll();
-                scheduleAutoSave();
-                showToast('Foto berhasil dimuat.', 'success');
-            } catch (err) {
-                showToast('Gagal memproses file gambar.', 'error');
-            }
-        }
-
-        async function handleMultiFiles(rowId, fileList) {
-            if (!fileList || fileList.length === 0) return;
-            const row = appState.rows.find(r => r.id === rowId);
-            if (!row) return;
-
-            const remaining = row.maxPhotos - row.photos.length;
-            if (remaining <= 0) {
-                showToast(`Kapasitas maksimal ${row.maxPhotos} foto untuk site ini sudah penuh.`, 'warning');
-                return;
-            }
-
-            const filesToProcess = Array.from(fileList).slice(0, remaining);
-            let addedCount = 0;
-
-            for (const file of filesToProcess) {
-                try {
-                    const compressed = await compressImageFile(file, 960, 0.78);
-                    row.photos.push({
-                        id: uid('img'),
-                        dataUrl: compressed.dataUrl,
-                        width: compressed.width,
-                        height: compressed.height,
-                        caption: ''
-                    });
-                    addedCount++;
-                } catch (e) {
-                    console.error(e);
-                }
-            }
-
-            if (fileList.length > remaining) {
-                showToast(`${addedCount} foto ditambahkan (batas maksimal ${row.maxPhotos} foto tercapai).`, 'warning');
-            } else if (addedCount > 0) {
-                showToast(`${addedCount} foto berhasil ditambahkan.`, 'success');
-            }
-
             renderAll();
             scheduleAutoSave();
         }
@@ -1093,28 +1019,185 @@
             showToast('Foto dihapus.', 'info');
         }
 
+        function triggerSingleSlotUpload(rowId, slotIndex) {
+            const input = document.getElementById(`single-file-${rowId}-${slotIndex}`);
+            if (input) input.click();
+        }
+
+        async function handleSingleSlotFile(rowId, slotIndex, fileList) {
+            if (!fileList || fileList.length === 0) return;
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+            try {
+                const compressed = await compressImageFile(fileList[0]);
+                const existingCaption = row.photos[slotIndex] ? row.photos[slotIndex].caption : (CAPTION_PRESETS[slotIndex] || '');
+                row.photos[slotIndex] = {
+                    id: uid('photo'),
+                    dataUrl: compressed.dataUrl,
+                    width: compressed.width,
+                    height: compressed.height,
+                    caption: existingCaption
+                };
+                renderAll();
+                scheduleAutoSave();
+                showToast(`Foto #${slotIndex + 1} berhasil dimuat.`, 'success');
+            } catch (err) {
+                showToast('Gagal memproses gambar.', 'error');
+            }
+        }
+
+        function triggerMultiUpload(rowId) {
+            const input = document.getElementById(`multi-file-${rowId}`);
+            if (input) input.click();
+        }
+
+        async function handleMultiFiles(rowId, fileList) {
+            if (!fileList || fileList.length === 0) return;
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+
+            const files = Array.from(fileList);
+            let addedCount = 0;
+            for (const file of files) {
+                if (row.photos.length >= row.maxPhotos) break;
+                try {
+                    const compressed = await compressImageFile(file);
+                    const nextIdx = row.photos.length;
+                    row.photos.push({
+                        id: uid('photo'),
+                        dataUrl: compressed.dataUrl,
+                        width: compressed.width,
+                        height: compressed.height,
+                        caption: CAPTION_PRESETS[nextIdx] || ''
+                    });
+                    addedCount++;
+                } catch (err) {
+                    console.warn('Gagal memproses salah satu foto:', err);
+                }
+            }
+            renderAll();
+            scheduleAutoSave();
+            if (addedCount > 0) {
+                showToast(`${addedCount} foto berhasil ditambahkan.`, 'success');
+            } else {
+                showToast(`Slot foto sudah penuh (${row.maxPhotos} foto).`, 'warning');
+            }
+        }
+
+        function updateCounters() {
+            const totalRows = appState.rows.length;
+            const siteRows = appState.rows.filter(r => r.type === 'site');
+            const totalSites = siteRows.length;
+            const totalPhotos = siteRows.reduce((sum, r) => sum + (Array.isArray(r.photos) ? r.photos.length : 0), 0);
+
+            const badgeRows = document.getElementById('badge-total-rows');
+            const badgeSites = document.getElementById('badge-field-sites');
+            const badgePhotos = document.getElementById('badge-total-photos');
+            const mobileSiteCount = document.getElementById('mobile-site-count');
+
+            if (badgeRows) badgeRows.textContent = `${totalRows} Baris`;
+            if (badgeSites) badgeSites.textContent = `${totalSites} Site`;
+            if (badgePhotos) badgePhotos.textContent = `${totalPhotos} Foto`;
+            if (mobileSiteCount) mobileSiteCount.textContent = String(totalSites);
+        }
+
         // ====================================================================
         // RENDERING UI EDITOR & LIVE PREVIEW DOKUMEN
         // ====================================================================
         function renderAll() {
             renderActivityRows();
-            renderPhotoCards();
             updateCounters();
             if (isPreviewOpen) {
                 renderLivePreview();
             }
             lucide.createIcons();
         }
+        function buildSitePhotoSectionHtml(row) {
+            const slotsHtml = [];
+            for (let i = 0; i < row.maxPhotos; i++) {
+                const photo = row.photos[i];
+                if (photo) {
+                    const chipsHtml = CAPTION_PRESETS.map(preset => `
+                        <button type="button" onclick="updatePhotoCaption('${row.id}', ${i}, '${escapeHtml(preset)}')"
+                            class="px-1.5 py-0.5 rounded text-[10px] font-medium border transition cursor-pointer ${photo.caption === preset ? 'bg-blip-orange text-white border-blip-orange' : 'bg-slate-50 dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
+                            ${escapeHtml(preset)}
+                        </button>
+                    `).join('');
 
-        function updateCounters() {
-            const totalRows = appState.rows.length;
-            const fieldSites = appState.rows.filter(r => r.type === 'site');
-            const totalPhotos = fieldSites.reduce((acc, r) => acc + r.photos.length, 0);
+                    slotsHtml.push(`
+                        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/70 p-2 flex flex-col gap-2">
+                            <div class="relative aspect-[3/4] max-h-52 w-full bg-slate-950 rounded-lg overflow-hidden flex items-center justify-center">
+                                <img src="${photo.dataUrl}" alt="Foto ${i + 1}" class="w-full h-full object-contain">
+                                <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-950/75 text-white text-[10px] font-bold">
+                                    #${i + 1}
+                                </span>
+                                <div class="absolute top-1.5 right-1.5 flex gap-1">
+                                    <button type="button" onclick="triggerSingleSlotUpload('${row.id}', ${i})" title="Ganti Foto"
+                                        class="p-1.5 rounded-md bg-slate-900/80 hover:bg-blip-orange text-white transition cursor-pointer">
+                                        <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                                    </button>
+                                    <button type="button" onclick="removePhoto('${row.id}', ${i})" title="Hapus Foto"
+                                        class="p-1.5 rounded-md bg-rose-600/85 hover:bg-rose-700 text-white transition cursor-pointer">
+                                        <i data-lucide="trash-2" class="w-3 h-3"></i>
+                                    </button>
+                                </div>
+                                <input type="file" id="single-file-${row.id}-${i}" accept="image/*" class="hidden"
+                                    onchange="handleSingleSlotFile('${row.id}', ${i}, this.files)">
+                            </div>
 
-            document.getElementById('badge-total-rows').textContent = `${totalRows} Baris`;
-            document.getElementById('badge-field-sites').textContent = `${fieldSites.length} Site`;
-            document.getElementById('badge-total-photos').textContent = `${totalPhotos} Foto`;
-            document.getElementById('mobile-site-count').textContent = fieldSites.length;
+                            <div>
+                                <input type="text" id="caption-input-${row.id}-${i}" value="${escapeHtml(photo.caption)}"
+                                    placeholder="Keterangan foto..."
+                                    oninput="updatePhotoCaption('${row.id}', ${i}, this.value)"
+                                    class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                <div class="flex flex-wrap gap-1 mt-1.5">
+                                    ${chipsHtml}
+                                </div>
+                            </div>
+                        </div>
+                    `);
+                } else {
+                    slotsHtml.push(`
+                        <div onclick="triggerSingleSlotUpload('${row.id}', ${i})"
+                            class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-blip-orange bg-white/80 dark:bg-slate-800/40 hover:bg-orange-50/40 dark:hover:bg-orange-950/20 p-3 flex flex-col items-center justify-center text-center min-h-[135px] transition cursor-pointer group">
+                            <i data-lucide="image-plus" class="w-5 h-5 text-slate-400 dark:text-slate-500 group-hover:text-blip-orange mb-1 transition"></i>
+                            <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 group-hover:text-blip-orange">Foto #${i + 1}</span>
+                            <span class="text-[10px] text-slate-400 dark:text-slate-500">Ketuk untuk pilih</span>
+                            <input type="file" id="single-file-${row.id}-${i}" accept="image/*" class="hidden"
+                                onchange="handleSingleSlotFile('${row.id}', ${i}, this.files)">
+                        </div>
+                    `);
+                }
+            }
+
+            return `
+                <div class="mt-3 pt-3 border-t border-orange-200/80 dark:border-orange-900/50">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <div class="flex items-center gap-1.5">
+                            <i data-lucide="camera" class="w-3.5 h-3.5 text-blip-orange"></i>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                                Dokumentasi Foto (${row.photos.length}/${row.maxPhotos})
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="toggleMaxPhotos('${row.id}')"
+                                class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-medium transition cursor-pointer">
+                                ${row.maxPhotos === 6 ? '+8 Slot' : '6 Slot'}
+                            </button>
+                            <button type="button" onclick="triggerMultiUpload('${row.id}')"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-blip-orange hover:bg-blip-orange dark:hover:bg-blip-orangeHover text-white text-[11px] font-semibold transition cursor-pointer">
+                                <i data-lucide="upload" class="w-3 h-3"></i>
+                                <span>Upload Foto</span>
+                            </button>
+                            <input type="file" id="multi-file-${row.id}" accept="image/*" multiple class="hidden"
+                                onchange="handleMultiFiles('${row.id}', this.files)">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        ${slotsHtml.join('')}
+                    </div>
+                </div>
+            `;
         }
 
         function renderActivityRows() {
@@ -1123,7 +1206,7 @@
                 container.innerHTML = `
                     <div class="text-center py-8 px-4 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700/80 text-slate-500 dark:text-slate-400">
                         <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Belum ada baris aktivitas.</p>
-                        <p class="text-xs mt-1">Gunakan tombol <strong>+ Absen</strong>, <strong>+ Doa Bersama</strong>, <strong>+ Daily report</strong>, atau <strong>+ Tambah Site</strong> di atas.</p>
+                        <p class="text-xs mt-1">Gunakan tombol <strong>+ Absen</strong>, <strong>+ Doa Bersama</strong>, <strong>+ Daily report</strong>, atau tombol <strong>Tambah Site</strong> di bawah.</p>
                     </div>
                 `;
                 return;
@@ -1199,15 +1282,15 @@
                             ${isSite ? `
                                 <div class="sm:col-span-2">
                                     <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Jam Mulai</label>
-                                    <input type="text" value="${escapeHtml(row.startTime || '')}" placeholder="09.00"
-                                        oninput="updateRowField('${row.id}', 'startTime', this.value)"
-                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                    <input type="time" value="${escapeHtml(toTimeInputValue(row.startTime))}"
+                                        onchange="updateRowField('${row.id}', 'startTime', this.value)"
+                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange cursor-pointer">
                                 </div>
                                 <div class="sm:col-span-2">
                                     <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Jam Selesai</label>
-                                    <input type="text" value="${escapeHtml(row.endTime || '')}" placeholder="10.15"
-                                        oninput="updateRowField('${row.id}', 'endTime', this.value)"
-                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                    <input type="time" value="${escapeHtml(toTimeInputValue(row.endTime))}"
+                                        onchange="updateRowField('${row.id}', 'endTime', this.value)"
+                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange cursor-pointer">
                                 </div>
                                 <div class="sm:col-span-2">
                                     <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Status</label>
@@ -1218,9 +1301,9 @@
                             ` : `
                                 <div class="sm:col-span-3">
                                     <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Waktu</label>
-                                    <input type="text" value="${escapeHtml(row.time)}" placeholder="8.22"
-                                        oninput="updateRowField('${row.id}', 'time', this.value)"
-                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                    <input type="time" value="${escapeHtml(toTimeInputValue(row.time))}"
+                                        onchange="updateRowField('${row.id}', 'time', this.value)"
+                                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange cursor-pointer">
                                 </div>
                                 <div class="sm:col-span-3">
                                     <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Status</label>
@@ -1238,6 +1321,8 @@
                                     class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blip-orange">
                             </div>
                         </div>
+
+                        ${isSite ? buildSitePhotoSectionHtml(row) : ''}
                     </div>
                 `;
             }).join('');
@@ -1376,7 +1461,7 @@
             // Render Baris Tabel Utama
             const tableRowsHtml = appState.rows.map((row, idx) => {
                 const noText = String(idx + 1);
-                const waktuText = row.type === 'site' ? formatFieldTimeRange(row) : (row.time || '');
+                const waktuText = row.type === 'site' ? formatFieldTimeRange(row) : formatTimeForReport(row.time || '');
 
                 return `
                     <tr>
@@ -1397,7 +1482,7 @@
                 if (row.photos.length === 0) {
                     return `
                         <div class="site-photo-block" style="margin-top: 14px;">
-                            <div style="font-weight: 700; font-size: 11pt; margin-bottom: 4px;">${siteHeading}</div>
+                            <div style="font-weight: 700; font-size: 11pt; margin-bottom: 4px; text-align: center;">${siteHeading}</div>
                             <table class="word-photo-table">
                                 <tr>
                                     <td style="height: 90px; color: #94A3B8; font-size: 9.5pt;">(Belum ada foto diunggah)</td>
@@ -1435,7 +1520,7 @@
 
                 return `
                     <div class="site-photo-block" style="margin-top: 14px;">
-                        <div style="font-weight: 700; font-size: 11pt; margin-bottom: 4px;">${siteHeading}</div>
+                        <div style="font-weight: 700; font-size: 11pt; margin-bottom: 4px; text-align: center;">${siteHeading}</div>
                         <table class="word-photo-table">
                             ${pairRowsHtml}
                         </table>
@@ -1498,9 +1583,6 @@
             }
 
             renderActivityRows();
-            if (field === 'site') {
-                renderPhotoCards();
-            }
             updateCounters();
             scheduleAutoSave();
             lucide.createIcons();
@@ -1665,7 +1747,7 @@
                 const bodyRows = (appState.rows.length > 0 ? appState.rows : [{
                     type: 'office', site: '-', activity: '-', time: '-', status: '-', remarks: '-'
                 }]).map((row, idx) => {
-                    const waktuText = row.type === 'site' ? formatFieldTimeRange(row) : (row.time || '');
+                    const waktuText = row.type === 'site' ? formatFieldTimeRange(row) : formatTimeForReport(row.time || '');
                     const values = [
                         String(idx + 1),
                         row.site || '',
@@ -1716,6 +1798,7 @@
                     const siteTitle = (siteRow.site || 'Nama Site').trim();
 
                     docChildren.push(new Paragraph({
+                        alignment: AlignmentType.CENTER,
                         spacing: { before: 220, after: 80 },
                         keepNext: true,
                         children: [
