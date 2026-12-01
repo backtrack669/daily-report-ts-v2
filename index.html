@@ -251,8 +251,22 @@
                     </div>
                 </div>
 
+                <!-- Tab Switcher Utama (Daily Report vs Quick Report) -->
+                <div class="flex items-center bg-slate-800/90 p-1 rounded-xl border border-slate-700/80">
+                    <button type="button" id="main-tab-daily" onclick="switchMainTab('daily')"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blip-orange text-white text-xs font-bold shadow-xs transition cursor-pointer">
+                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                        <span>Daily Report</span>
+                    </button>
+                    <button type="button" id="main-tab-quick" onclick="switchMainTab('quick')"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-300 hover:text-white text-xs font-bold transition cursor-pointer">
+                        <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>Quick Report</span>
+                    </button>
+                </div>
+
                 <!-- Tombol Aksi Utama (PC & Tablet) -->
-                <div class="hidden sm:flex items-center gap-1.5 lg:gap-2">
+                <div id="daily-header-actions" class="hidden sm:flex items-center gap-1.5 lg:gap-2">
                     <button type="button" id="btn-theme-toggle" onclick="toggleTheme()" title="Ganti Light / Dark Mode"
                         class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition cursor-pointer">
                         <i id="theme-icon" data-lucide="moon" class="w-3.5 h-3.5 text-amber-300"></i>
@@ -291,7 +305,7 @@
                 </div>
 
                 <!-- Tombol Aksi Ringkas di Mobile -->
-                <div class="flex sm:hidden items-center gap-1.5">
+                <div id="daily-header-actions-mobile" class="flex sm:hidden items-center gap-1.5">
                     <button type="button" id="btn-theme-toggle-mobile" onclick="toggleTheme()" title="Ganti Tema"
                         class="p-2 rounded-xl bg-slate-800 text-amber-300 border border-slate-700 cursor-pointer">
                         <i id="theme-icon-mobile" data-lucide="moon" class="w-4 h-4"></i>
@@ -306,12 +320,21 @@
                         <span>.DOCX</span>
                     </button>
                 </div>
+
+                <!-- Tombol Tema Saat di Tab Quick Report -->
+                <div id="quick-header-actions" class="hidden items-center gap-1.5">
+                    <button type="button" onclick="toggleTheme()" title="Ganti Light / Dark Mode"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition cursor-pointer">
+                        <i data-lucide="sun-moon" class="w-3.5 h-3.5 text-amber-300"></i>
+                        <span class="hidden sm:inline">Tema</span>
+                    </button>
+                </div>
             </div>
         </div>
     </header>
 
     <!-- Bottom Navigation Bar Khusus Mobile -->
-    <nav class="no-print sm:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-3 py-2">
+    <nav id="mobile-bottom-nav" class="no-print sm:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-3 py-2">
         <div class="grid grid-cols-3 gap-2">
             <button type="button" id="mobile-tab-editor" onclick="setMobileTab('editor')"
                 class="py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-blip-orange text-white transition cursor-pointer">
@@ -492,6 +515,164 @@
     </main>
 
     <!-- ================================================================== -->
+    <!-- TAB 2: QUICK REPORT - TECHNICAL SUPPORT                            -->
+    <!-- ================================================================== -->
+    <section id="quick-report-view" class="no-print hidden max-w-[640px] w-full mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6 pb-10 flex-1">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm fade-in">
+            <div class="border-b-2 border-blip-orange pb-3 mb-5 flex items-center justify-between gap-2">
+                <h2 class="text-base sm:text-lg font-extrabold tracking-wide text-slate-900 dark:text-white">QUICK REPORT</h2>
+                <span class="bg-orange-500/15 text-blip-orange px-3 py-1 rounded-full text-[11px] font-bold">
+                    TECHNICAL SUPPORT
+                </span>
+            </div>
+
+            <div class="space-y-3.5">
+                <!-- Tanggal -->
+                <div>
+                    <label for="qr-tanggal" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Tanggal</label>
+                    <input type="date" id="qr-tanggal"
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                </div>
+
+                <!-- Teknisi -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Teknisi (Bisa pilih lebih dari satu)</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="qr-teknisi-group">
+                        <label class="flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 hover:border-blip-orange px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer select-none">
+                            <input type="checkbox" name="qr_teknisi" value="Irwan" checked class="w-4 h-4 accent-[#FB5F08] cursor-pointer">
+                            <span>Irwan</span>
+                        </label>
+                        <label class="flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 hover:border-blip-orange px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer select-none">
+                            <input type="checkbox" name="qr_teknisi" value="Holil" class="w-4 h-4 accent-[#FB5F08] cursor-pointer">
+                            <span>Holil</span>
+                        </label>
+                        <label class="flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 hover:border-blip-orange px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer select-none">
+                            <input type="checkbox" name="qr_teknisi" value="Hasan" class="w-4 h-4 accent-[#FB5F08] cursor-pointer">
+                            <span>Hasan</span>
+                        </label>
+                        <label class="flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 hover:border-blip-orange px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer select-none">
+                            <input type="checkbox" name="qr_teknisi" value="Reffi" class="w-4 h-4 accent-[#FB5F08] cursor-pointer">
+                            <span>Reffi</span>
+                        </label>
+                        <label class="flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 hover:border-blip-orange px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer select-none">
+                            <input type="checkbox" name="qr_teknisi" value="Rio" class="w-4 h-4 accent-[#FB5F08] cursor-pointer">
+                            <span>Rio</span>
+                        </label>
+                        <label class="flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 hover:border-blip-orange px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer select-none">
+                            <input type="checkbox" name="qr_teknisi" value="Muza" class="w-4 h-4 accent-[#FB5F08] cursor-pointer">
+                            <span>Muza</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Nama Pelanggan -->
+                <div>
+                    <label for="qr-pelanggan" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Nama Pelanggan</label>
+                    <input type="text" id="qr-pelanggan" placeholder="Contoh: RS Mata Provinsi NTB / Bapelkes"
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                </div>
+
+                <!-- Alamat -->
+                <div>
+                    <label for="qr-alamat" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Alamat</label>
+                    <input type="text" id="qr-alamat" placeholder="Contoh: Jl. Harimau No. 1, Mataram"
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                </div>
+
+                <!-- BSC / BTS -->
+                <div>
+                    <label for="qr-bsc" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">BSC / BTS</label>
+                    <select id="qr-bsc"
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                        <option value="">-- Pilih BSC / BTS --</option>
+                        <option value="BSC Nutana">BSC Nutana</option>
+                        <option value="BSC Pemenang">BSC Pemenang</option>
+                        <option value="BSC Praya">BSC Praya</option>
+                        <option value="BTS Kuta">BTS Kuta</option>
+                        <option value="BTS Trawangan">BTS Trawangan</option>
+                    </select>
+                </div>
+
+                <!-- Activity -->
+                <div>
+                    <label for="qr-activity" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Activity</label>
+                    <select id="qr-activity"
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                        <option value="">-- Pilih Activity --</option>
+                        <option value="Instalasi VAS">Instalasi VAS</option>
+                        <option value="Instalasi FO">Instalasi FO</option>
+                        <option value="Maintenance VAS">Maintenance VAS</option>
+                        <option value="Maintenance FO">Maintenance FO</option>
+                        <option value="Reguler Visit">Reguler Visit</option>
+                        <option value="Request Visit">Request Visit</option>
+                        <option value="Dismantle">Dismantle</option>
+                        <option value="Preventive BTS/BSC">Preventive BTS/BSC</option>
+                        <option value="Preventive Infra">Preventive Infra</option>
+                    </select>
+                </div>
+
+                <!-- Jam Mulai & Jam Selesai -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="qr-jamMulai" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Jam Mulai</label>
+                        <input type="time" id="qr-jamMulai" value="09:00"
+                            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange cursor-pointer">
+                    </div>
+                    <div>
+                        <label for="qr-jamSelesai" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Jam Selesai</label>
+                        <input type="time" id="qr-jamSelesai" value="11:30"
+                            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- Status -->
+                <div>
+                    <label for="qr-status" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Status</label>
+                    <select id="qr-status"
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                        <option value="Done">Done</option>
+                        <option value="On Progress">On Progress</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Monitoring">Monitoring</option>
+                    </select>
+                </div>
+
+                <!-- Keterangan -->
+                <div>
+                    <label for="qr-keterangan" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Keterangan</label>
+                    <textarea id="qr-keterangan" rows="2" placeholder="Detail pekerjaan, hasil redaman, atau kendala di lapangan..."
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange"></textarea>
+                </div>
+
+                <!-- Next Step -->
+                <div>
+                    <label for="qr-nextStep" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Next Step</label>
+                    <input type="text" id="qr-nextStep" placeholder="Contoh: Monitoring kestabilan link / Selesai"
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                </div>
+
+                <!-- Live Preview Output -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Live Preview Output:</label>
+                    <pre id="qr-preview" class="bg-slate-950 border border-dashed border-slate-700 rounded-xl p-3.5 font-mono text-xs whitespace-pre-wrap text-slate-200 leading-relaxed overflow-x-auto"></pre>
+                </div>
+
+                <!-- Tombol Aksi -->
+                <div class="grid grid-cols-2 gap-2.5 pt-2">
+                    <button type="button" onclick="copyQuickReport()"
+                        class="py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 text-sm font-bold transition cursor-pointer">
+                        Salin Teks
+                    </button>
+                    <button type="button" onclick="sendQuickReportWA()"
+                        class="py-3 px-4 rounded-xl bg-blip-orange hover:bg-blip-orangeHover text-white text-sm font-bold shadow-sm transition cursor-pointer">
+                        Kirim WhatsApp
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================== -->
     <!-- LOGIKA JAVASCRIPT APLIKASI                                         -->
     <!-- ================================================================== -->
     <script>
@@ -533,6 +714,67 @@
         // Generator ID Unik
         function uid(prefix = 'id') {
             return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        }
+
+        // Helper Tanggal Hari Ini (YYYY-MM-DD Lokal)
+        function getTodayDateString() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function setTodayDate() {
+            const todayStr = getTodayDateString();
+            const dateInput = document.getElementById('input-date');
+            if (dateInput) dateInput.value = todayStr;
+            updateConfig('reportDate', todayStr);
+        }
+
+        // Format Tanggal Judul Dokumen (Contoh: "5 November 2026")
+        function getFormattedDateTitle() {
+            const raw = appState.reportDate || getTodayDateString();
+            const parts = raw.split('-');
+            if (parts.length !== 3) return raw;
+            const year = parts[0];
+            const monthIdx = parseInt(parts[1], 10) - 1;
+            const day = parseInt(parts[2], 10);
+            const monthName = BULAN_ID_TITLE[monthIdx] || parts[1];
+            return `${day} ${monthName} ${year}`;
+        }
+
+        // Nama File Output Otomatis (Contoh: "Laporan_Aktivitas_Harian_Teknis_Mataram_05 NOVEMBER.docx")
+        function getGeneratedFilename() {
+            const areaClean = (appState.area || 'Area').trim().replace(/[\\/:*?"<>|]/g, '') || 'Area';
+            const raw = appState.reportDate || getTodayDateString();
+            const parts = raw.split('-');
+            let dateSuffix = '01 JANUARI';
+            if (parts.length === 3) {
+                const monthIdx = parseInt(parts[1], 10) - 1;
+                const dayPadded = parts[2].padStart(2, '0');
+                const monthUpper = BULAN_ID_UPPER[monthIdx] || parts[1];
+                dateSuffix = `${dayPadded} ${monthUpper}`;
+            }
+            return `Laporan_Aktivitas_Harian_Teknis_${areaClean}_${dateSuffix}.docx`;
+        }
+
+        // Memuat State dari LocalStorage
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    appState = {
+                        ...createEmptyState(),
+                        ...parsed,
+                        rows: Array.isArray(parsed.rows) ? parsed.rows : []
+                    };
+                }
+            } catch (err) {
+                console.warn('Gagal membaca localStorage:', err);
+            }
         }
 
         // Membuat Struktur Data Contoh (Sesuai Laporan_Aktivitas_Harian_Teknis_Mataram_05 NOVEMBER.docx)
@@ -703,70 +945,169 @@
             loadFromStorage();
             syncConfigInputs();
             renderAll();
+            initQuickReport();
             lucide.createIcons();
         });
 
-        function getTodayDateString() {
-            const now = new Date();
-            const yyyy = now.getFullYear();
-            const mm = String(now.getMonth() + 1).padStart(2, '0');
-            const dd = String(now.getDate()).padStart(2, '0');
-            return `${yyyy}-${mm}-${dd}`;
-        }
+        // ====================================================================
+        // NAVIGASI TAB UTAMA (DAILY REPORT VS QUICK REPORT)
+        // ====================================================================
+        let activeMainTab = 'daily';
 
-        function setTodayDate() {
-            const today = getTodayDateString();
-            document.getElementById('input-date').value = today;
-            updateConfig('reportDate', today);
-            showToast('Tanggal laporan diatur ke hari ini.', 'info');
-        }
+        function switchMainTab(tab) {
+            activeMainTab = tab;
+            const dailyLayout = document.getElementById('main-layout');
+            const quickView = document.getElementById('quick-report-view');
+            const dailyHeaderActions = document.getElementById('daily-header-actions');
+            const dailyHeaderMobile = document.getElementById('daily-header-actions-mobile');
+            const quickHeaderActions = document.getElementById('quick-header-actions');
+            const mobileBottomNav = document.getElementById('mobile-bottom-nav');
 
-        function parseDateParts(dateStr) {
-            if (!dateStr || !dateStr.includes('-')) {
-                return { dayNum: 5, dayPad: '05', monthTitle: 'November', monthUpper: 'NOVEMBER', year: '2026' };
-            }
-            const [year, monthStr, dayStr] = dateStr.split('-');
-            const monthIdx = Math.max(0, Math.min(11, parseInt(monthStr, 10) - 1));
-            const dayNum = parseInt(dayStr, 10) || 1;
-            return {
-                dayNum,
-                dayPad: String(dayNum).padStart(2, '0'),
-                monthTitle: BULAN_ID_TITLE[monthIdx],
-                monthUpper: BULAN_ID_UPPER[monthIdx],
-                year
-            };
-        }
+            const tabDailyBtn = document.getElementById('main-tab-daily');
+            const tabQuickBtn = document.getElementById('main-tab-quick');
 
-        function getFormattedDateTitle() {
-            const p = parseDateParts(appState.reportDate);
-            return `${p.dayNum} ${p.monthTitle} ${p.year}`;
-        }
+            if (tab === 'quick') {
+                dailyLayout.classList.add('hidden');
+                quickView.classList.remove('hidden');
 
-        function getGeneratedFilename() {
-            const p = parseDateParts(appState.reportDate);
-            const cleanArea = (appState.area || 'Mataram').trim().replace(/\s+/g, '_');
-            return `Laporan_Aktivitas_Harian_Teknis_${cleanArea}_${p.dayPad} ${p.monthUpper}.docx`;
-        }
-
-        function loadFromStorage() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (parsed && Array.isArray(parsed.rows)) {
-                        appState = {
-                            area: parsed.area ?? '',
-                            workMode: parsed.workMode ?? 'WFO',
-                            reportDate: parsed.reportDate ?? getTodayDateString(),
-                            numberingMode: 'sequential',
-                            openingText: parsed.openingText ?? DEFAULT_OPENING,
-                            closingText: parsed.closingText ?? DEFAULT_CLOSING,
-                            rows: parsed.rows
-                        };
-                    }
+                if (dailyHeaderActions) {
+                    dailyHeaderActions.classList.add('hidden');
+                    dailyHeaderActions.classList.remove('sm:flex');
                 }
+                if (dailyHeaderMobile) {
+                    dailyHeaderMobile.classList.add('hidden');
+                    dailyHeaderMobile.classList.remove('flex');
+                }
+                if (quickHeaderActions) {
+                    quickHeaderActions.classList.remove('hidden');
+                    quickHeaderActions.classList.add('flex');
+                }
+                if (mobileBottomNav) {
+                    mobileBottomNav.classList.add('hidden');
+                }
+
+                tabQuickBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blip-orange text-white text-xs font-bold shadow-xs transition cursor-pointer';
+                tabDailyBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-300 hover:text-white text-xs font-bold transition cursor-pointer';
+                updateQuickReportPreview();
+            } else {
+                quickView.classList.add('hidden');
+                dailyLayout.classList.remove('hidden');
+
+                if (dailyHeaderActions) {
+                    dailyHeaderActions.classList.add('sm:flex');
+                }
+                if (dailyHeaderMobile) {
+                    dailyHeaderMobile.classList.remove('hidden');
+                    dailyHeaderMobile.classList.add('flex');
+                }
+                if (quickHeaderActions) {
+                    quickHeaderActions.classList.add('hidden');
+                    quickHeaderActions.classList.remove('flex');
+                }
+                if (mobileBottomNav) {
+                    mobileBottomNav.classList.remove('hidden');
+                }
+
+                tabDailyBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blip-orange text-white text-xs font-bold shadow-xs transition cursor-pointer';
+                tabQuickBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-300 hover:text-white text-xs font-bold transition cursor-pointer';
+            }
+
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        }
+
+        // ====================================================================
+        // LOGIKA QUICK REPORT - TECHNICAL SUPPORT
+        // ====================================================================
+        const QR_HARI_INDO = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+        function initQuickReport() {
+            const qrDateInput = document.getElementById('qr-tanggal');
+            if (qrDateInput && !qrDateInput.value) {
+                qrDateInput.value = getTodayDateString();
+            }
+
+            const qrContainer = document.getElementById('quick-report-view');
+            if (qrContainer) {
+                qrContainer.querySelectorAll('input, select, textarea').forEach(el => {
+                    el.addEventListener('input', updateQuickReportPreview);
+                    el.addEventListener('change', updateQuickReportPreview);
+                });
+            }
+            updateQuickReportPreview();
+        }
+
+        function formatTanggalCustomQR(dateString) {
+            if (!dateString) return '-';
+            const [year, month, day] = dateString.split('-');
+            const dateObj = new Date(year, month - 1, day);
+            const namaHari = QR_HARI_INDO[dateObj.getDay()];
+            return `${namaHari} ${day}-${month}-${year}`;
+        }
+
+        function generateQuickReportText() {
+            const tgl = formatTanggalCustomQR(document.getElementById('qr-tanggal').value);
+            const teknisiList = Array.from(document.querySelectorAll('input[name="qr_teknisi"]:checked'))
+                                     .map(cb => cb.value);
+            const teknisi = teknisiList.join(', ');
+            const pelanggan = document.getElementById('qr-pelanggan').value.trim();
+            const alamat = document.getElementById('qr-alamat').value.trim();
+            const bsc = document.getElementById('qr-bsc').value;
+            const activity = document.getElementById('qr-activity').value;
+            const mulai = document.getElementById('qr-jamMulai').value;
+            const selesai = document.getElementById('qr-jamSelesai').value;
+            const status = document.getElementById('qr-status').value;
+            const keterangan = document.getElementById('qr-keterangan').value.trim();
+            const nextStep = document.getElementById('qr-nextStep').value.trim();
+
+            return `==> QUICK REPORT <==\n` +
+                   `${tgl}\n` +
+                   `Teknisi\t\t: ${teknisi}\n` +
+                   `Nama Pelanggan\t: ${pelanggan}\n` +
+                   `Alamat\t\t: ${alamat}\n` +
+                   `BSC/BTS\t\t: ${bsc}\n` +
+                   `Activity\t\t: ${activity}\n` +
+                   `Jam Mulai\t: ${mulai}\n` +
+                   `Jam Selesai\t: ${selesai}\n` +
+                   `Status\t\t: ${status}\n` +
+                   `Keterangan\t: ${keterangan}\n` +
+                   `Next Step\t: ${nextStep}`;
+        }
+
+        function updateQuickReportPreview() {
+            const previewEl = document.getElementById('qr-preview');
+            if (previewEl) {
+                previewEl.textContent = generateQuickReportText();
+            }
+        }
+
+        function copyQuickReport() {
+            const text = generateQuickReportText();
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Laporan Quick Report berhasil disalin!', 'success');
             } catch (err) {
-                console.warn('Gagal memuat localStorage:', err);
+                showToast('Gagal menyalin teks.', 'error');
+            } finally {
+                document.body.removeChild(textarea);
+            }
+        }
+
+        function sendQuickReportWA() {
+            const text = encodeURIComponent(generateQuickReportText());
+            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+            if (isMobile) {
+                window.location.href = `whatsapp://send?text=${text}`;
+            } else {
+                window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
             }
         }
 
